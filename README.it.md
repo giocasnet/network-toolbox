@@ -15,7 +15,7 @@ servizi cloud: dal PC esce solo il traffico di rete che avvii tu.
 |---|---|
 | Diagnostica | Ping e traceroute (in diretta, con i nomi), scansione subnet, **Rete locale** (inventario fino a /21: nome, produttore, modello SNMP, tipo di dispositivo, servizi; scheda **Vicini** con le tabelle ARP/NDP del PC), Wi-Fi (reti vicine, canali, monitor del segnale), DNS (confronto tra server e analisi completa del dominio: delega, SOA, DNSSEC), porte TCP |
 | Informazioni | Whois e posizione, blacklist (DNSBL), IP pubblico |
-| Analisi | Calcolo subnet, header HTTP di sicurezza, **certificati TLS** (catena, revoca, versioni e cipher accettate, STARTTLS), **email** (SPF valutato con l'albero dei lookup, DMARC, DKIM, MTA-STS, analisi degli header) |
+| Analisi | Calcolo subnet (prefisso o maschera, tabella delle sottoreti), header HTTP di sicurezza, **certificati TLS** (catena, revoca, versioni e cipher accettate, STARTTLS), **email** (SPF valutato con l'albero dei lookup, DMARC, DKIM, MTA-STS, analisi degli header) |
 | Protocolli | Test del server SMTP, **SNMP** v1/v2c/v3 (sola lettura: apparato, interfacce, LLDP, tabelle MAC/ARP, risorse, stampanti, contatori dal vivo), NTP, Wake-on-LAN |
 | Utilità | Generatore di password, convertitore numerico, generatore di UUID (tutti locali) |
 

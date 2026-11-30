@@ -1,7 +1,7 @@
 """UI test with simulated Tauri IPC (headless Chromium).
 Usage: python -E -P dev/ui-mock/ui_smoke.py [ui folder] [screenshot folder]
 (not -I: it excludes packages installed with --user, where Playwright lives)
-The expected version (2.5.0) must be updated at every release."""
+The expected version (2.6.1) must be updated at every release."""
 import sys, pathlib, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 
@@ -23,7 +23,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   core: { Channel, invoke: async (cmd, args) => {
   window.__calls.push([cmd, JSON.parse(JSON.stringify(args && args.req || {}))]);
   if (cmd === 'set_lang') { window.__lang = args.lang; return null; }
-  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.5.0', os:'windows'};
+  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.6.1', os:'windows'};
   if (cmd === 'internet_check') return window.__online ? {online:true, target:'1.1.1.1', rtt_ms:12.3, local_ip:'172.16.7.42'} : {online:false, target:null, rtt_ms:null};
   // "Ferma" (Stop): interrupts the running test of the same tool
   if (cmd === 'ping_stop' || cmd === 'traceroute_stop') { const f = window.__probe[cmd.replace('_stop', '')]; if (f) f(); return null; }
@@ -226,6 +226,37 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       set(445, 'FILTERED', 'Bloccata sul PC (errore 10013): firewall o antivirus locale'); set(3389, 'FILTERED'); prog(total);
     }
     return end({host:r.host, ip:'198.51.100.1', results:[...res.values()].sort((a, b) => a.port - b.port), total, stopped});
+  }
+  if (cmd === 'subnet') {
+    // simplified calculator to exercise the UI; the real logic and messages are in subnet.rs
+    const r = args.req, parts = r.cidr.split(/[\s/]+/).filter(Boolean);
+    const ip = t => { const o = t.split('.'); if (o.length !== 4 || o.some(x => !/^\d+$/.test(x) || +x > 255)) return null;
+      return o.reduce((n, x) => n * 256 + +x, 0); };
+    const str = n => [24, 16, 8, 0].map(k => Math.floor(n / 2 ** k) % 256).join('.');
+    if (parts.length !== 2) throw 'Formato non valido. Usa: IP/prefisso o IP maschera (es: 192.0.2.0/24 o 192.0.2.0 255.255.255.0)';
+    const a = ip(parts[0]); if (a === null) throw 'Indirizzo non valido: ' + parts[0];
+    let p;
+    if (parts[1].includes('.')) {
+      const m = ip(parts[1]), b = m === null ? '' : m.toString(2).padStart(32, '0');
+      if (m === null || /01/.test(b)) throw 'Maschera non valida: ' + parts[1] + ' (i bit a 1 devono essere contigui, es. 255.255.255.0 o 255.255.252.0)';
+      p = b.indexOf('0') < 0 ? 32 : b.indexOf('0');
+    } else {
+      p = +parts[1]; if (!/^\d+$/.test(parts[1]) || p > 32) throw 'Prefisso non valido: ' + parts[1];
+    }
+    const size = 2 ** (32 - p), net = a - a % size;
+    const hosts = (n, q) => q >= 31 ? [n, n + 2 ** (32 - q) - 1, 2 ** (32 - q)] : [n + 1, n + 2 ** (32 - q) - 2, 2 ** (32 - q) - 2];
+    const [f, l, u] = hosts(net, p);
+    const sp = r.split === '' || r.split === undefined ? (p < 30 ? Math.min(p + 2, 30) : 0) : +r.split;
+    if (sp && (sp <= p || sp > 32)) throw 'Suddivisione non valida: /' + sp;
+    const count = sp ? 2 ** (sp - p) : 0, subnets = [];
+    for (let i = 0; i < Math.min(count, 256); i++) {
+      const n = net + i * 2 ** (32 - sp), [sf, sl, su] = hosts(n, sp);
+      subnets.push({cidr: str(n) + '/' + sp, first_host: str(sf), last_host: str(sl), broadcast: str(n + 2 ** (32 - sp) - 1), usable_hosts: su});
+    }
+    return {network: str(net), broadcast: str(net + size - 1), netmask: str(2 ** 32 - size), wildcard: str(size - 1), prefix: p,
+      total_hosts: size, usable_hosts: u, first_host: str(f), last_host: str(l), host_ip: str(a),
+      is_private: /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(str(net)), version: 4, cidr: str(net) + '/' + p,
+      subnets, sub_prefix: sp || undefined, sub_count: count};
   }
   if (cmd === 'numconv') {
     // simplified conversion (BigInt) to exercise the UI; the real logic is in numconv.rs
@@ -820,7 +851,7 @@ with sync_playwright() as p:
         # startup: home screen, no menu item selected
         assert pg.locator('#view-home').is_visible(), 'home non visibile'
         assert pg.locator('.nav-item[aria-current]').count() == 0
-        assert pg.inner_text('#home-version') == '2.5.0'
+        assert pg.inner_text('#home-version') == '2.6.1'
         assert pg.get_attribute('.topbar .brand', 'title') == 'SRV01.corp.example · 172.16.7.42'
         assert pg.locator('#brand-host').count() == 0 and 'App desktop' not in pg.inner_text('.topbar')
         assert pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().height") == 40
@@ -864,7 +895,7 @@ with sync_playwright() as p:
         assert pg.evaluate("""Promise.all(['home-map.webp', 'home-ground.webp'].map(u => new Promise(ok => {
           const i = new Image(); i.onload = () => ok(i.naturalWidth > 1000); i.onerror = () => ok(false); i.src = u; }))).then(r => r.every(Boolean))""")
         cr = pg.inner_text('.side-credits')
-        assert 'Versione 2.5.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
+        assert 'Versione 2.6.1' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
         for w, h in ((1000, 640), (1920, 1080), (1269, 700)):
             pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(100)
             home_layout(pg, theme)
@@ -1996,6 +2027,92 @@ with sync_playwright() as p:
         pg.check('#pw-pron'); assert pg.locator('#pw-pron-note').is_visible()
         pg.wait_for_function("document.getElementById('pw-preview').textContent.includes('sillabe')")
         pg.uncheck('#pw-pron')
+        # Subnet: what the field means while typing, prefix chips, subdivision list and table
+        pg.click('.nav-item[data-view="subnet"]')
+        assert pg.locator('#view-subnet').is_visible()
+        assert pg.input_value('#subnet-split') == '' and pg.locator('#subnet-pfx .chip').count() == 13
+        assert pg.is_disabled('#subnet-split') and pg.inner_text('#subnet-split option') == 'Automatica (prefisso + 2)'
+        # only the address: grey hint (no red), "Calcola" disabled with the "not allowed" cursor, no call
+        n = len([c for c in pg.evaluate('window.__calls') if c[0] == 'subnet'])
+        pg.fill('#subnet-cidr', '192.0.2.0')
+        pg.wait_for_selector('#subnet-live .hint')
+        assert '192.0.2.0/24' in pg.inner_text('#subnet-live') and pg.locator('#subnet-live .err').count() == 0
+        assert pg.get_attribute('#subnet-cidr', 'aria-invalid') is None
+        assert pg.is_disabled('#subnet-btn') and pg.is_disabled('#subnet-split')
+        assert pg.evaluate("getComputedStyle(document.getElementById('subnet-btn')).cursor") == 'not-allowed'
+        assert len([c for c in pg.evaluate('window.__calls') if c[0] == 'subnet']) == n
+        pg.screenshot(path=str(OUT / f'subnet-suggerimento-{theme}.png'), clip={'x': 264, 'y': 40, 'width': 1005, 'height': 420})
+        pg.fill('#subnet-cidr', '192.0')
+        pg.wait_for_function("document.getElementById('subnet-live').textContent.includes('Scrivi la rete')")
+        # a prefix button completes the address
+        pg.fill('#subnet-cidr', '192.0.2.0'); pg.wait_for_selector('#subnet-live .hint')
+        pg.click('#subnet-pfx .chip:text-is("/24")')
+        pg.wait_for_selector('#subnet-live .ok')
+        assert pg.input_value('#subnet-cidr') == '192.0.2.0/24' and not pg.is_disabled('#subnet-split')
+        assert not pg.is_disabled('#subnet-btn') and pg.input_value('#subnet-split') == '26'
+        pg.fill('#subnet-cidr', '')
+        pg.fill('#subnet-cidr', '172.16.24.10 255.255.252.0')
+        pg.wait_for_selector('#subnet-live .ok')
+        live = pg.inner_text('#subnet-live')
+        for t in ('172.16.24.0/22', 'maschera 255.255.252.0', '1022 host utilizzabili', '172.16.24.1 – 172.16.27.254'):
+            assert t in live, (t, live)
+        assert [c[1] for c in pg.evaluate('window.__calls') if c[0] == 'subnet'][-1]['split'] == '0'
+        assert pg.inner_text('#subnet-pfx .chip.on') == '/22' and pg.input_value('#subnet-split') == '24'
+        opts = pg.evaluate("[...document.querySelectorAll('#subnet-split option')].map(o => o.textContent)")
+        assert len(opts) == 11 and opts[0] == 'Nessuna' and opts[2] == '/24 — 4 reti da 254 host', opts
+        assert opts[-1] == '/32 — 1024 indirizzi singoli', opts
+        pg.select_option('#subnet-split', '26')
+        pg.click('#subnet-btn')
+        pg.wait_for_selector('#res-subnet .strip.ok')
+        req = [c for c in pg.evaluate('window.__calls') if c[0] == 'subnet'][-1][1]
+        assert req == {'cidr': '172.16.24.10 255.255.252.0', 'split': '26'}, req
+        strip = pg.locator('#res-subnet .strip').first
+        assert strip.locator('.tbl.subs tbody tr').count() == 16
+        txt = strip.inner_text()
+        for t in ('172.16.24.0/22', 'Suddivisione in /26 (16 reti)', '172.16.27.192/26', '172.16.27.193', '172.16.27.255'):
+            assert t in txt, (t, txt)
+        pg.set_viewport_size({'width': 1269, 'height': 1500})
+        pg.evaluate("document.querySelector('main').scrollTop = 0"); pg.wait_for_timeout(450)
+        pg.screenshot(path=str(OUT / f'subnet-{theme}.png'))
+        pg.set_viewport_size({'width': 1269, 'height': 860})
+        # a chip replaces the prefix; the chosen subdivision stays while it is still valid
+        pg.click('#subnet-pfx .chip:text-is("/23")')
+        assert pg.input_value('#subnet-cidr') == '172.16.24.10/23'
+        pg.wait_for_selector('#subnet-pfx .chip.on:text-is("/23")')
+        assert pg.input_value('#subnet-split') == '26' and '510 host utilizzabili' in pg.inner_text('#subnet-live')
+        pg.click('#subnet-pfx .chip:text-is("/27")')
+        pg.wait_for_selector('#subnet-pfx .chip.on:text-is("/27")')
+        assert pg.input_value('#subnet-split') == '29'
+        # invalid mask: red after the pause, "Calcola" disabled; typing clears the red at once
+        pg.fill('#subnet-cidr', '172.16.24.0 255.255.25.0')
+        pg.wait_for_selector('#subnet-cidr[aria-invalid="true"]')
+        assert 'contigui' in pg.inner_text('#subnet-live .err') and pg.is_disabled('#subnet-btn')
+        assert pg.is_disabled('#subnet-split')
+        assert pg.locator('#subnet-pfx .chip.on').count() == 0
+        pg.screenshot(path=str(OUT / f'subnet-errore-{theme}.png'))
+        pg.press('#subnet-cidr', 'Backspace')
+        assert pg.get_attribute('#subnet-cidr', 'aria-invalid') is None and not pg.is_disabled('#subnet-btn')
+        # many subnets: only the first 256 are listed
+        pg.fill('#subnet-cidr', '10.0.0.0/8')
+        pg.wait_for_selector('#subnet-pfx .chip.on:text-is("/8")')
+        pg.select_option('#subnet-split', '24')
+        pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 2 && !document.querySelector('#res-subnet .strip.run')")
+        strip = pg.locator('#res-subnet .strip').first
+        assert 'le prime 256 di 65.536 reti' in strip.inner_text()
+        assert strip.locator('.tbl.subs tbody tr').count() == 256
+        # "Nessuna": no table
+        pg.select_option('#subnet-split', '0'); pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 3 && !document.querySelector('#res-subnet .strip.run')")
+        assert pg.locator('#res-subnet .strip').first.locator('.tbl.subs').count() == 0
+        # submitted before the line is updated: automatic subdivision
+        pg.fill('#subnet-cidr', '192.0.2.0/24'); pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 4 && !document.querySelector('#res-subnet .strip.run')")
+        assert [c[1] for c in pg.evaluate('window.__calls') if c[0] == 'subnet'][-1] == {'cidr': '192.0.2.0/24', 'split': ''}
+        assert 'Suddivisione in /26 (4 reti)' in pg.locator('#res-subnet .strip').first.inner_text()
+        # empty field: line cleared, list back to "Automatica"
+        pg.fill('#subnet-cidr', '')
+        assert pg.inner_text('#subnet-live') == '' and pg.input_value('#subnet-split') == ''
         # number converter
         pg.click('.nav-item[data-view="numconv"]')
         assert pg.locator('#view-numconv').is_visible()
@@ -2241,6 +2358,9 @@ with sync_playwright() as p:
         assert 'theme' in pg.inner_text('#theme-btn') and 'Tema' not in pg.inner_text('.topbar')
         assert 'Diagnostics' in pg.inner_text('.sidebar') and 'Diagnostica' not in pg.inner_text('.sidebar')
         assert pg.inner_text('.nav-item[data-view="sweep"]').strip() == 'Subnet scan'
+        assert pg.inner_text('label[for="subnet-cidr"]') == 'Network (prefix or mask)'
+        assert pg.inner_text('label[for="subnet-split"]') == 'Split into'
+        assert pg.inner_text('#subnet-split option') == 'Automatic (prefix + 2)'
         pg.screenshot(path=str(OUT / f'lang-en-{other}.png'))
         pg.click('#lang-btn'); pg.wait_for_load_state(); pg.wait_for_function("window.__lang === 'it'")
         assert pg.evaluate("localStorage.getItem('ntb-lang')") == 'it' and 'Diagnostics' not in pg.inner_text('.sidebar')

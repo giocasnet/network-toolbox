@@ -303,6 +303,71 @@ presets('dns-presets', [['Google 8.8.8.8','8.8.8.8'], ['Cloudflare 1.1.1.1','1.1
   $('dns-servers').value = (list.includes(v) ? list.filter(x => x !== v) : list.concat(v)).join(', ');
 });
 
+/* ── Subnet: while typing, the line under the field says how the backend reads it (same command as "Calcola",
+      so the rules are the same); the red state comes only after a pause, and an address still without prefix
+      or mask gets a grey hint instead of an error. The chips replace the prefix, the "Suddividi in" list follows
+      the prefix (disabled until the network is valid) and keeps the choice while it is still valid. ── */
+const snet = {seq: 0, timer: 0, prefix: null, value: null, split: null};
+presets('subnet-pfx', [8, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(p => ['/' + p, p]), p => {
+  const a = val('subnet-cidr').split(/[\s/]+/)[0];
+  if (!a) return $('subnet-cidr').focus();
+  $('subnet-cidr').value = a + '/' + p;
+  subnetLive(true);
+});
+function subnetLive(now){
+  clearTimeout(snet.timer);
+  const v = val('subnet-cidr');
+  $('subnet-cidr').removeAttribute('aria-invalid'); $('subnet-btn').disabled = false;
+  if (!v){ ++snet.seq; return subnetShow(null, ''); }
+  snet.timer = setTimeout(async () => {
+    const seq = ++snet.seq;
+    if (!/[\s/]/.test(v)) return subnetShow({hint: v}, v);   // only the address so far
+    const d = await call('/api/subnet', {cidr: v, split: '0'});
+    if (seq === snet.seq && v === val('subnet-cidr')) subnetShow(d, v);
+  }, now ? 0 : 300);
+}
+function subnetShow(d, v){
+  const box = $('subnet-live'), ok = d && !d.error && !d.hint;
+  document.querySelectorAll('#subnet-pfx .chip').forEach(c => c.classList.toggle('on', ok && c.textContent === '/' + d.prefix));
+  snet.prefix = ok ? d.prefix : null; snet.value = ok ? v : null;
+  subnetSplit();
+  if (d && d.hint){
+    $('subnet-btn').disabled = true;
+    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(d.hint);
+    box.innerHTML = '<span class="hint">' + (ip && ip.slice(1).every(o => +o <= 255)
+      ? __('Aggiungi il prefisso o la maschera (es. {a}/24 o {a} 255.255.255.0) oppure scegli un prefisso qui sotto.', {a: esc(d.hint)})
+      : __('Scrivi la rete con il prefisso o la maschera, es. 192.0.2.0/24 o 192.0.2.0 255.255.255.0.')) + '</span>';
+    return;
+  }
+  if (d && d.error){
+    $('subnet-cidr').setAttribute('aria-invalid', 'true'); $('subnet-btn').disabled = true;
+    box.innerHTML = '<span class="err">✕ ' + esc(d.error) + '</span>';
+    return;
+  }
+  if (!ok){ box.innerHTML = ''; return; }
+  const sep = '<span class="sep">·</span>', m = x => '<span class="mono">' + esc(x) + '</span>';
+  box.innerHTML = '<span class="ok">✓ ' + esc(d.cidr) + '</span>' + sep
+    + '<span>' + __('maschera {m}', {m: m(d.netmask)}) + '</span>' + sep
+    + '<span>' + (d.usable_hosts === 1 ? __('{n} host utilizzabile', {n: m('1')}) : __('{n} host utilizzabili', {n: m(d.usable_hosts.toLocaleString(LOC))})) + '</span>' + sep
+    + '<span>' + m(d.first_host + ' – ' + d.last_host) + '</span>';
+}
+function subnetSplit(){
+  const s = $('subnet-split'), p = snet.prefix;
+  let opts = [['', __('Automatica (prefisso + 2)')]], want = '';
+  if (p !== null){
+    opts = [['0', __('Nessuna')]];
+    for (let x = p + 1; x <= 32; x++){
+      const n = (2 ** (x - p)).toLocaleString(LOC), h = x >= 31 ? 2 ** (32 - x) : 2 ** (32 - x) - 2;
+      opts.push([String(x), h === 1 ? __('/{x} — {n} indirizzi singoli', {x, n}) : __('/{x} — {n} reti da {h} host', {x, n, h: h.toLocaleString(LOC)})]);
+    }
+    want = snet.split === '0' || +snet.split > p ? snet.split : p < 30 ? String(Math.min(p + 2, 30)) : '0';
+  }
+  s.innerHTML = opts.map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('');
+  s.value = want; s.disabled = p === null;
+}
+$('subnet-cidr').addEventListener('input', () => subnetLive(false));
+$('subnet-split').addEventListener('change', () => { snet.split = $('subnet-split').value; });
+
 /* ── options stored in the browser ── */
 const store = {
   get(k, d){ try { const v = localStorage.getItem('ntb-' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
@@ -796,15 +861,27 @@ const tools = {
   subnet: form => {
     const cidr = val('subnet-cidr');
     if (!cidr) return $('subnet-cidr').focus();
+    // the chosen subdivision only if the list refers to this text (otherwise automatic)
+    const split = snet.value === cidr ? $('subnet-split').value : '';
     run('subnet', 'Subnet', cidr, async () => {
-      const d = await call('/api/subnet', {cidr});
+      const d = await call('/api/subnet', {cidr, split});
       if (d.error) return fail(d.error);
       let html = kv([
         [__('Rete'), d.cidr, 'info big'], [__('Host utilizzabili'), d.usable_hosts.toLocaleString(LOC), 'ok big'],
         [__('Primo host'), d.first_host], [__('Ultimo host'), d.last_host], ['Broadcast', d.broadcast],
         ['Netmask', d.netmask], ['Wildcard', d.wildcard], [__('Indirizzi totali'), d.total_hosts.toLocaleString(LOC)],
         [__('Tipo'), d.is_private ? __('Privata (RFC 1918)') : __('Pubblica'), d.is_private ? 'txt' : 'warn txt']]);
-      if (d.subnets && d.subnets.length) html += '<div class="sub">' + __('Suddivisione in /{p}', {p: d.sub_prefix}) + '</div>' + tags(d.subnets);
+      if (d.subnets && d.subnets.length){
+        const tot = d.sub_count.toLocaleString(LOC);
+        html += '<div class="sub">' + (d.sub_count > d.subnets.length
+          ? __('Suddivisione in /{p}: le prime {n} di {tot} reti', {p: d.sub_prefix, n: d.subnets.length, tot})
+          : __('Suddivisione in /{p} ({tot} reti)', {p: d.sub_prefix, tot})) + '</div>'
+          + '<table class="tbl subs"><thead><tr><th>' + __('Rete') + '</th><th>' + __('Primo host') + '</th><th>' + __('Ultimo host')
+          + '</th><th>Broadcast</th><th class="num">' + __('Host') + '</th></tr></thead><tbody>'
+          + d.subnets.map(r => '<tr><td class="v">' + esc(r.cidr) + '</td><td class="v">' + esc(r.first_host) + '</td><td class="v">'
+            + esc(r.last_host) + '</td><td class="v">' + esc(r.broadcast) + '</td><td class="v num">' + r.usable_hosts.toLocaleString(LOC) + '</td></tr>').join('')
+          + '</tbody></table>';
+      }
       return {html};
     }, form);
   },

@@ -143,7 +143,15 @@ Object.assign(window.NTB_EN = window.NTB_EN || {}, {
   "Tipo": "Type",
   "Privata (RFC 1918)": "Private (RFC 1918)",
   "Pubblica": "Public",
-  "Suddivisione in /{p}": "Split into /{p}",
+  "Suddivisione in /{p} ({tot} reti)": "Split into /{p} ({tot} networks)",
+  "Suddivisione in /{p}: le prime {n} di {tot} reti": "Split into /{p}: the first {n} of {tot} networks",
+  "maschera {m}": "mask {m}",
+  "Aggiungi il prefisso o la maschera (es. {a}/24 o {a} 255.255.255.0) oppure scegli un prefisso qui sotto.": "Add the prefix or the mask (e.g. {a}/24 or {a} 255.255.255.0) or pick a prefix below.",
+  "Scrivi la rete con il prefisso o la maschera, es. 192.0.2.0/24 o 192.0.2.0 255.255.255.0.": "Write the network with its prefix or mask, e.g. 192.0.2.0/24 or 192.0.2.0 255.255.255.0.",
+  "{n} host utilizzabile": "{n} usable host",
+  "{n} host utilizzabili": "{n} usable hosts",
+  "/{x} — {n} indirizzi singoli": "/{x} — {n} single addresses",
+  "/{x} — {n} reti da {h} host": "/{x} — {n} networks of {h} hosts",
 
   // NTP
   "Scarto da questo PC": "Offset from this PC",

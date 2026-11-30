@@ -430,6 +430,15 @@ input.sn-find{width:230px; padding:6px 10px; font-size:13px}
 .saved .chip-x{border:0; border-left:1px solid var(--line); background:none; color:var(--faint); padding:5px 10px; font:inherit; font-size:13px; cursor:pointer}
 .saved .chip-x:hover{color:var(--err)}
 .chip.on{background:var(--ok-soft); color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, transparent)}
+/* Subnet: what the field means while typing, prefix chips, subdivision */
+#subnet-cidr{width:330px} #subnet-split{width:250px}
+#subnet-cidr[aria-invalid="true"]{border-color:var(--err); box-shadow:0 0 0 3px var(--err-soft)}
+.net-live{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; min-height:21px; margin-top:10px; font-size:13px; color:var(--muted)}
+.net-live .ok{color:var(--ok); font-weight:600} .net-live .err{color:var(--err); font-weight:600}
+.net-live .mono{color:var(--text); font-size:13px} .net-live .sep{color:var(--line-strong)} .net-live .hint{color:var(--muted)}
+#subnet-btn:disabled{cursor:not-allowed} #subnet-split:disabled{cursor:not-allowed; opacity:.7}
+#subnet-pfx{margin-top:12px} #subnet-pfx .chip{font-family:'JetBrains Mono',monospace; font-size:12.5px; padding:4px 10px}
+.tbl.subs th.num, .tbl.subs td.num{text-align:right}
 .tbl td.dim{color:var(--faint)}
 .brand > div{min-width:0}
 .brand-host{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -701,7 +710,7 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </nav>
 
   <div class="side-credits">
-    <div>Versione <span id="home-version">2.5.0</span></div>
+    <div>Versione <span id="home-version">2.6.1</span></div>
     <div>© 2026 Giorgio Casciola</div>
     <div>Licenza Apache 2.0</div>
   </div>
@@ -1005,9 +1014,13 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </header>
   <form class="panel" data-submit="subnet">
     <div class="row">
-      <div class="field"><label for="subnet-cidr">Rete in notazione CIDR</label><input type="text" id="subnet-cidr" class="w-host" autocomplete="off" spellcheck="false"></div>
-      <button class="btn" type="submit">Calcola</button>
+      <div class="field"><label for="subnet-cidr">Rete (prefisso o maschera)</label><input type="text" id="subnet-cidr" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="subnet-split">Suddividi in</label><select id="subnet-split" disabled><option value="">Automatica (prefisso + 2)</option></select></div>
+      <button class="btn" type="submit" id="subnet-btn">Calcola</button>
     </div>
+    <div class="net-live" id="subnet-live" aria-live="polite"></div>
+    <div class="presets" id="subnet-pfx"><span class="presets-lbl">Prefisso:</span></div>
+    <p class="note">Esempi: 172.16.24.0/22, 172.16.24.0/255.255.252.0 oppure 172.16.24.0 255.255.252.0. Un clic su un prefisso lo sostituisce nel campo.</p>
   </form>
   <div class="results" id="res-subnet"></div>
 </section>

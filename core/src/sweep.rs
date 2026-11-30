@@ -77,6 +77,13 @@ pub fn parse_net(cidr: &str) -> Result<Ipv4Net> {
     parse_net_limit(cidr, 24)
 }
 
+/// Prefix length of a dotted mask: contiguous ones followed by zeros only
+/// (`255.255.252.0` = 22; `255.255.25.0` is not a mask).
+pub fn mask_prefix(mask: Ipv4Addr) -> Option<u8> {
+    let m = u32::from(mask);
+    (m.leading_ones() + m.trailing_zeros() == 32).then(|| m.leading_ones() as u8)
+}
+
 /// Network written as `address/prefix`, `address/mask` or `address mask`
 /// (e.g. `172.16.24.0/24`, `172.16.24.0 255.255.255.0`).
 fn parse_ipv4_net(cidr: &str) -> Result<Ipv4Net> {
@@ -98,12 +105,7 @@ fn parse_ipv4_net(cidr: &str) -> Result<Ipv4Net> {
         let m: Ipv4Addr = len
             .parse()
             .map_err(|_| tf!("Maschera non valida: {len}", "Invalid mask: {len}"))?;
-        let m = u32::from(m);
-        // contiguous ones followed by zeros only (255.255.25.0 is not a mask)
-        if m.leading_ones() + m.trailing_zeros() != 32 {
-            return Err(tf!("Maschera non valida: {len}", "Invalid mask: {len}"));
-        }
-        m.leading_ones() as u8
+        mask_prefix(m).ok_or_else(|| tf!("Maschera non valida: {len}", "Invalid mask: {len}"))?
     } else {
         len.parse::<u8>()
             .map_err(|_| tf!("Rete non valida: {cidr}", "Invalid network: {cidr}"))?

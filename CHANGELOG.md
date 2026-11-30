@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.1 — 30 Nov 2026 — Subnet calculator with mask and chosen subdivision
+- **Subnet**: the network can be written with a dotted mask too (`172.16.24.10 255.255.252.0` or
+  `172.16.24.10/255.255.252.0`), like in Subnet scan and Local network. A mask that is not
+  contiguous is rejected with an explanation.
+- **Subnet**: while typing, a line under the field shows how it is read (network, mask, usable
+  hosts, range). An address still without prefix or mask gets a grey hint; an invalid value is
+  shown in red after a short pause. Meanwhile "Calculate" is disabled, with the "not allowed"
+  cursor. A row of prefix buttons (/8 … /30) replaces or adds the prefix in the field.
+- **Subnet**: new "Split into" list (none, or any longer prefix, with the number of networks and
+  hosts), enabled once the network is valid; the default stays the prefix + 2. The subdivision is a
+  table with network, first and last host, broadcast and hosts of each subnet (up to the first 256,
+  with the total).
+
 ## 2.5.0 — 30 Nov 2026 — network mask and English on first start
 - **Subnet scan** and **Local network**: the network can also be written with a dotted mask,
   `172.16.24.0 255.255.255.0` (or `172.16.24.0/255.255.255.0`), besides `172.16.24.0/24`. A mask
