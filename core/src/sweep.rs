@@ -77,20 +77,44 @@ pub fn parse_net(cidr: &str) -> Result<Ipv4Net> {
     parse_net_limit(cidr, 24)
 }
 
-/// Like `parse_net`, with the given minimum prefix (24 = at most 254 hosts).
-pub fn parse_net_limit(cidr: &str, min_prefix: u8) -> Result<Ipv4Net> {
-    let cidr = cidr.trim();
-    if !cidr.contains('/') {
+/// Network written as `address/prefix`, `address/mask` or `address mask`
+/// (e.g. `172.16.24.0/24`, `172.16.24.0 255.255.255.0`).
+fn parse_ipv4_net(cidr: &str) -> Result<Ipv4Net> {
+    let parts: Vec<&str> = cidr
+        .split(|c: char| c == '/' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let [addr, len] = parts[..] else {
         return Err(t!(
-            "Indica la rete con il prefisso, per esempio 172.16.24.0/24",
-            "Specify the network with its prefix, for example 172.16.24.0/24"
+            "Indica la rete con il prefisso o la maschera, per esempio 172.16.24.0/24 oppure 172.16.24.0 255.255.255.0",
+            "Specify the network with its prefix or mask, for example 172.16.24.0/24 or 172.16.24.0 255.255.255.0"
         )
         .into());
-    }
-    let net: Ipv4Net = cidr
+    };
+    let addr: Ipv4Addr = addr
         .parse()
         .map_err(|_| tf!("Rete non valida: {cidr}", "Invalid network: {cidr}"))?;
-    let net = net.trunc();
+    let prefix = if len.contains('.') {
+        let m: Ipv4Addr = len
+            .parse()
+            .map_err(|_| tf!("Maschera non valida: {len}", "Invalid mask: {len}"))?;
+        let m = u32::from(m);
+        // contiguous ones followed by zeros only (255.255.25.0 is not a mask)
+        if m.leading_ones() + m.trailing_zeros() != 32 {
+            return Err(tf!("Maschera non valida: {len}", "Invalid mask: {len}"));
+        }
+        m.leading_ones() as u8
+    } else {
+        len.parse::<u8>()
+            .map_err(|_| tf!("Rete non valida: {cidr}", "Invalid network: {cidr}"))?
+    };
+    Ipv4Net::new(addr, prefix)
+        .map_err(|_| tf!("Rete non valida: {cidr}", "Invalid network: {cidr}"))
+}
+
+/// Like `parse_net`, with the given minimum prefix (24 = at most 254 hosts).
+pub fn parse_net_limit(cidr: &str, min_prefix: u8) -> Result<Ipv4Net> {
+    let net = parse_ipv4_net(cidr.trim())?.trunc();
     if net.prefix_len() < min_prefix {
         return Err(tf!(
             "Rete troppo grande: massimo una /{min_prefix} ({} host)",
@@ -342,6 +366,48 @@ mod tests {
     }
 
     #[test]
+    fn reti_con_maschera() {
+        for s in [
+            "172.16.24.0 255.255.255.0",
+            "  172.16.24.9   255.255.255.0 ",
+            "172.16.24.0\t255.255.255.0",
+            "172.16.24.0/255.255.255.0",
+        ] {
+            assert_eq!(parse_net(s).unwrap().to_string(), "172.16.24.0/24", "{s}");
+        }
+        assert_eq!(
+            parse_net_limit("172.16.1.0 255.255.252.0", 21)
+                .unwrap()
+                .to_string(),
+            "172.16.0.0/22"
+        );
+        assert_eq!(
+            parse_net("172.16.24.5 255.255.255.255")
+                .unwrap()
+                .to_string(),
+            "172.16.24.5/32"
+        );
+        assert_eq!(
+            parse_net("172.16.24.0 255.255.25.0").unwrap_err(),
+            "Maschera non valida: 255.255.25.0"
+        );
+        assert!(parse_net("172.16.24.0 255.0.255.0")
+            .unwrap_err()
+            .starts_with("Maschera non valida"));
+        assert!(parse_net("172.16.24.0 255.255.256.0")
+            .unwrap_err()
+            .starts_with("Maschera non valida"));
+        assert!(parse_net("172.16.0.0 255.255.0.0")
+            .unwrap_err()
+            .contains("troppo grande"));
+        assert!(parse_net("172.16.24.0/33").is_err());
+        assert!(parse_net("172.16.24.0 255.255.255.0 x").is_err());
+        assert!(parse_net("172.16.24.0/")
+            .unwrap_err()
+            .contains("prefisso o la maschera"));
+    }
+
+    #[test]
     fn english_messages() {
         let _g = crate::i18n::scoped(crate::i18n::Lang::En);
         assert_eq!(
@@ -356,6 +422,10 @@ mod tests {
         assert!(
             e.contains("Specify the network") && !e.contains("Indica"),
             "{e}"
+        );
+        assert_eq!(
+            parse_net("172.16.24.0 255.255.25.0").unwrap_err(),
+            "Invalid mask: 255.255.25.0"
         );
         assert_eq!(
             parse_net("127.0.0.0/24").unwrap_err(),

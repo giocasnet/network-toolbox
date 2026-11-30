@@ -1,7 +1,7 @@
 """UI test with simulated Tauri IPC (headless Chromium).
 Usage: python -E -P dev/ui-mock/ui_smoke.py [ui folder] [screenshot folder]
 (not -I: it excludes packages installed with --user, where Playwright lives)
-The expected version (2.4.0) must be updated at every release."""
+The expected version (2.5.0) must be updated at every release."""
 import sys, pathlib, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 
@@ -23,7 +23,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   core: { Channel, invoke: async (cmd, args) => {
   window.__calls.push([cmd, JSON.parse(JSON.stringify(args && args.req || {}))]);
   if (cmd === 'set_lang') { window.__lang = args.lang; return null; }
-  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.4.0', os:'windows'};
+  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.5.0', os:'windows'};
   if (cmd === 'internet_check') return window.__online ? {online:true, target:'1.1.1.1', rtt_ms:12.3, local_ip:'172.16.7.42'} : {online:false, target:null, rtt_ms:null};
   // "Ferma" (Stop): interrupts the running test of the same tool
   if (cmd === 'ping_stop' || cmd === 'traceroute_stop') { const f = window.__probe[cmd.replace('_stop', '')]; if (f) f(); return null; }
@@ -175,9 +175,9 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
     const ch = args.onEvent, r = args.req;
     let done = 0;
     if (cmd === 'sweep') {
-      if (!r.cidr.includes('/')) { end(); throw 'Indica la rete con il prefisso, per esempio 172.16.24.0/24'; }
+      if (!/[\/\s]/.test(r.cidr.trim())) { end(); throw 'Indica la rete con il prefisso o la maschera, per esempio 172.16.24.0/24 oppure 172.16.24.0 255.255.255.0'; }
       const net = r.cidr.split('/')[0].split('.').slice(0, 3).join('.') + '.';
-      const slow = r.cidr === '198.51.100.0/24', local = r.cidr !== '203.0.113.0/29', total = slow ? 254 : 6;
+      const slow = r.cidr === '198.51.100.0/24', local = !r.cidr.startsWith('203.0.113.'), total = slow ? 254 : 6;
       const num = ip => ip.split('.').reduce((a, x) => a * 256 + +x, 0);
       const alive = new Map(), H = o => Object.assign({via:'ICMP', rtt_ms:0.4, mac:'', name:''}, o);
       const host = h => { h = H(h); alive.set(h.ip, h); ch.onmessage({host:h}); };
@@ -805,19 +805,22 @@ SRV = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Quiet
 threading.Thread(target=SRV.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{SRV.server_address[1]}/index.html'
 
+# Italian UI for the checks: chosen as a user would (first start is English); kept across reloads
+IT = "if (localStorage.getItem('ntb-lang') === null) localStorage.setItem('ntb-lang', 'it');"
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     for theme in ('dark', 'light'):
         pg = b.new_page(viewport={'width': 1269, 'height': 860})
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-        pg.add_init_script(MOCK + f"localStorage.setItem('ntb-theme', '{theme}');")
+        pg.add_init_script(MOCK + IT + f"localStorage.setItem('ntb-theme', '{theme}');")
         pg.goto(URL)
         pg.wait_for_timeout(400)
         # startup: home screen, no menu item selected
         assert pg.locator('#view-home').is_visible(), 'home non visibile'
         assert pg.locator('.nav-item[aria-current]').count() == 0
-        assert pg.inner_text('#home-version') == '2.4.0'
+        assert pg.inner_text('#home-version') == '2.5.0'
         assert pg.get_attribute('.topbar .brand', 'title') == 'SRV01.corp.example · 172.16.7.42'
         assert pg.locator('#brand-host').count() == 0 and 'App desktop' not in pg.inner_text('.topbar')
         assert pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().height") == 40
@@ -861,7 +864,7 @@ with sync_playwright() as p:
         assert pg.evaluate("""Promise.all(['home-map.webp', 'home-ground.webp'].map(u => new Promise(ok => {
           const i = new Image(); i.onload = () => ok(i.naturalWidth > 1000); i.onerror = () => ok(false); i.src = u; }))).then(r => r.every(Boolean))""")
         cr = pg.inner_text('.side-credits')
-        assert 'Versione 2.4.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
+        assert 'Versione 2.5.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
         for w, h in ((1000, 640), (1920, 1080), (1269, 700)):
             pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(100)
             home_layout(pg, theme)
@@ -1727,8 +1730,12 @@ with sync_playwright() as p:
         pg.wait_for_timeout(600)   # end of the strip appearing
         pg.screenshot(path=str(OUT / f'sweep-{theme}.png'))
         # network not attached to the PC and without hosts: warning, no table
-        pg.fill('#sweep-cidr', '203.0.113.0/29'); pg.uncheck('#sweep-tcp'); pg.click(SB)
+        # (written with the dotted mask: passed to the backend as typed)
+        assert 'Esempi: 172.16.24.0/24 oppure 172.16.24.0 255.255.255.0' in pg.inner_text('#view-sweep form')
+        assert '172.16.0.0 255.255.252.0' in pg.text_content('#view-lan form[data-submit="lan"]')
+        pg.fill('#sweep-cidr', '203.0.113.0 255.255.255.248'); pg.uncheck('#sweep-tcp'); pg.click(SB)
         pg.wait_for_selector('#res-sweep .strip.warn:first-child')
+        assert calls('sweep')[-1][1] == {'cidr': '203.0.113.0 255.255.255.248', 'tcp': False}, calls('sweep')[-1]
         t = first_text('sweep')
         assert '0 host attivi' in t and 'attiva la verifica TCP' in t and 'MAC non disponibili' in t, t
         assert first_rows('sweep') == []
@@ -2247,18 +2254,27 @@ with sync_playwright() as p:
         pg.set_viewport_size({'width': 1269, 'height': 560})
         pg.screenshot(path=str(OUT / f'scroll-{other}.png'))
         pg.close()
-    # the theme is dark by default even if the system prefers light, and the language is Italian
+    # the theme is dark by default even if the system prefers light; first start = English, stored
     pg = b.new_page(viewport={'width': 1269, 'height': 860}, color_scheme='light')
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.add_init_script(MOCK)
     pg.goto(URL); pg.wait_for_timeout(300)
-    assert pg.get_attribute('html', 'data-theme') == 'dark' and pg.get_attribute('html', 'lang') == 'it'
-    assert pg.evaluate('window.__lang') == 'it'
+    assert pg.get_attribute('html', 'data-theme') == 'dark' and pg.get_attribute('html', 'lang') == 'en'
+    assert pg.evaluate('window.__lang') == 'en' and pg.evaluate("localStorage.getItem('ntb-lang')") == 'en'
+    assert 'Diagnostics' in pg.inner_text('.sidebar')
+    pg.close()
+    # existing installation (other ntb-* options, no stored language): stays Italian
+    pg = b.new_page(viewport={'width': 1269, 'height': 860})
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.add_init_script(MOCK + "localStorage.setItem('ntb-opt-live', 'true');")
+    pg.goto(URL); pg.wait_for_timeout(300)
+    assert pg.get_attribute('html', 'lang') == 'it' and pg.evaluate('window.__lang') == 'it'
+    assert pg.evaluate("localStorage.getItem('ntb-lang')") == 'it'
     pg.close()
     # clock with simulated time: 24 h, ticking seconds, date changing at midnight
     pg = b.new_page(viewport={'width': 1269, 'height': 860})
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.add_init_script(MOCK)
+    pg.add_init_script(MOCK + IT)
     pg.clock.install(time='2026-11-03T21:05:07')
     pg.clock.pause_at('2026-11-03T21:05:07')
     pg.goto(URL)
@@ -2272,7 +2288,7 @@ with sync_playwright() as p:
     pg.close()
     pg = b.new_page(viewport={'width': 1269, 'height': 860})
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.add_init_script(MOCK)
+    pg.add_init_script(MOCK + IT)
     pg.clock.install(time='2026-11-03T23:59:59')
     pg.clock.pause_at('2026-11-03T23:59:59')
     pg.goto(URL)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0 — 30 Nov 2026 — network mask and English on first start
+- **Subnet scan** and **Local network**: the network can also be written with a dotted mask,
+  `172.16.24.0 255.255.255.0` (or `172.16.24.0/255.255.255.0`), besides `172.16.24.0/24`. A mask
+  that is not contiguous (e.g. `255.255.25.0`) is rejected with "Invalid mask". Examples are shown
+  under the field.
+- **Language**: on first start the interface is in English; the choice made with the flag button
+  is remembered as before. An existing installation that never chose a language keeps Italian.
+
 ## 2.4.0 — 23 Nov 2026 — security fixes
 - **HTTP headers**: the `http://` probe that checks the redirect to HTTPS now asks only for
   `http://host/`. Before, it repeated the whole typed address in clear text, path and query

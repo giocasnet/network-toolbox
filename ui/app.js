@@ -1,9 +1,21 @@
 /* ── Desktop app (Tauri): every operation goes through Rust commands ── */
-/* ── Language: Italian (default) or English. The Italian text is the key of the dictionary
+/* ── Language: English or Italian. The Italian text is the key of the dictionary
       (window.NTB_EN, files ui/i18n/en-*.js): __('testo italiano', {n: 3}) returns the English text
       when the language is English, otherwise the Italian one; {name} placeholders are replaced.
-      Changing the language reloads the page, so every string is evaluated with a fixed language. ── */
-const LANG = (() => { try { return localStorage.getItem('ntb-lang') === 'en' ? 'en' : 'it'; } catch(e){ return 'it'; } })();
+      Changing the language reloads the page, so every string is evaluated with a fixed language.
+      First start (no stored choice and no other ntb-* option) = English, stored at once; an existing
+      installation without a stored choice keeps Italian, the default of earlier versions. ── */
+const LANG = (() => {
+  try {
+    const v = localStorage.getItem('ntb-lang');
+    if (v === 'en' || v === 'it') return v;
+    let old = false;
+    for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || '').startsWith('ntb-')) old = true;
+    const l = old ? 'it' : 'en';
+    localStorage.setItem('ntb-lang', l);
+    return l;
+  } catch(e){ return 'en'; }
+})();
 const LOC = LANG === 'en' ? 'en-GB' : 'it-IT';
 const NTB_EN = window.NTB_EN || {};
 const __ = (it, vars) => {

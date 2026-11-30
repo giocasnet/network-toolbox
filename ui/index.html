@@ -701,7 +701,7 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </nav>
 
   <div class="side-credits">
-    <div>Versione <span id="home-version">2.4.0</span></div>
+    <div>Versione <span id="home-version">2.5.0</span></div>
     <div>© 2026 Giorgio Casciola</div>
     <div>Licenza Apache 2.0</div>
   </div>
@@ -787,6 +787,7 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
       <div class="field"><label for="sweep-cidr">Rete (fino a /24)</label><input type="text" id="sweep-cidr" class="w-host" autocomplete="off" spellcheck="false"></div>
       <button class="btn" type="submit">Scansiona rete</button>
     </div>
+    <p class="note">Esempi: 172.16.24.0/24 oppure 172.16.24.0 255.255.255.0 (prefisso o maschera).</p>
     <div class="opts">
       <label class="check"><input type="checkbox" id="sweep-tcp"> Verifica anche le porte TCP 445, 3389, 135, 22, 80, 443 sugli host che non rispondono al ping</label>
     </div>
@@ -813,6 +814,7 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
       <div class="field"><label for="lan-cidr">Rete (vuoto = rete di questo PC, fino a /21)</label><input type="text" id="lan-cidr" class="w-host" autocomplete="off" spellcheck="false"></div>
       <button class="btn" type="submit" id="lan-btn">Scansiona</button>
     </div>
+    <p class="note">Esempi: 172.16.24.0/24, 172.16.24.0 255.255.255.0, 172.16.0.0 255.255.252.0 (prefisso o maschera).</p>
     <div class="opts">
       <label class="check"><input type="checkbox" id="lan-svc"> Controlla i servizi: 21 porte TCP per host, e ricerca via TCP degli host che non rispondono al ping</label>
     </div>

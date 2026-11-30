@@ -87,8 +87,8 @@ problema di sicurezza vedi [`SECURITY.md`](SECURITY.md); per contribuire vedi
 
 ## Lingua
 
-L'app è bilingue: **italiano (predefinito) e inglese**. La lingua si sceglie con la bandierina accanto
-al pulsante del tema nella barra superiore e viene ricordata in `localStorage` (`ntb-lang`). Il tema
+L'app è bilingue: **inglese e italiano**; al primo avvio parte in inglese. La lingua si sceglie con
+la bandierina accanto al pulsante del tema nella barra superiore e viene ricordata in `localStorage` (`ntb-lang`). Il tema
 scuro è quello predefinito (la preferenza di sistema non viene più usata).
 
 - **Backend**: i messaggi (errori, controlli, note, righe di evento) seguono la lingua impostata

@@ -84,9 +84,9 @@ problem see [`SECURITY.md`](SECURITY.md); to contribute see [`CONTRIBUTING.md`](
 
 ## Language
 
-The app is bilingual: **Italian (default) and English**. The language is chosen with the flag
-button next to the theme button in the top bar and is remembered in `localStorage`
-(`ntb-lang`). The dark theme is the default (the system preference is no longer used).
+The app is bilingual: **English and Italian**; it starts in English the first time. The language
+is chosen with the flag button next to the theme button in the top bar and is remembered in
+`localStorage` (`ntb-lang`). The dark theme is the default (the system preference is no longer used).
 
 - **Backend**: messages (errors, checks, notes, event lines) follow the language set by the
   UI through the `set_lang` command. The code is in `core/src/i18n.rs`; texts are written with
