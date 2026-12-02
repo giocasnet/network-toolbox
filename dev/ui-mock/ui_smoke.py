@@ -1287,6 +1287,12 @@ with sync_playwright() as p:
         ntabs = lambda: pg.eval_on_selector_all(NS + '.seg.rtabs button', 'b => b.map(x => x.innerText.replace(/\\s+/g, " ").trim())')
         norder = lambda: pg.eval_on_selector_all(NS + '[data-rpane="chk"] tbody tr td:first-child .pill', 'p => p.map(x => ["err", "warn", "info", "ok"].find(c => x.classList.contains(c)))')
         vis = lambda sel: pg.locator(sel).is_visible()
+        # live monitor clock at least `s` seconds: the mock sends 5 simulated seconds every 25 ms, so
+        # waiting for an exact text such as "00:0" misses it on a slow runner
+        mon_at_least = lambda sel, s: pg.wait_for_function(
+            "([sel, s]) => { const e = document.querySelector(sel + '.sn-live:not(.off)');"
+            " const m = e && /· (\\d+):(\\d\\d)$/.exec(e.textContent.trim()); return !!m && +m[1] * 60 + +m[2] >= s; }",
+            arg=[sel, s])
         # form: "Dispositivo" (Device) on opening, a single submit button that changes name with the switch
         assert pg.locator('#view-snmp button[type=submit]').count() == 1 and pg.inner_text(NB) == 'Analizza'
         assert vis('#snmp-s-fdb') and not vis('#snmp-oid') and not vis('#snmp-browse') and not vis('#snmp-oids')
@@ -1362,7 +1368,7 @@ with sync_playwright() as p:
         n_mon, n_ms = len(calls('snmp_monitor')), len(calls('snmp_monitor_stop'))
         assert pg.inner_text(IFP + '[data-snmon]') == 'Contatori dal vivo'
         pg.click(IFP + '[data-snmon]')
-        pg.wait_for_selector(IFP + '.sn-live >> text=00:1')
+        mon_at_least(IFP, 10)
         assert calls('snmp_monitor')[-1][1] == {'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'public'}
         assert pg.inner_text(IFP + '[data-snmon]') == 'Ferma' and 'Dal vivo · ogni 5 s' in pg.inner_text(IFP + '.sn-live')
         r = row(14)
@@ -1457,7 +1463,7 @@ with sync_playwright() as p:
         ntab('nb'); assert 'non espone la LLDP-MIB' in pg.inner_text(NS + '[data-rpane="nb"]')
         ntab('fdb'); t = pg.inner_text(NS + '[data-rpane="fdb"]')
         assert 'Interfaccia' in t and 'non è uno switch' in t and '2 indirizzi MAC · 2 con indirizzo IP' in t, t
-        ntab('if'); pg.click(NS + '[data-snmon]'); pg.wait_for_selector(NS + '.sn-live >> text=00:0')
+        ntab('if'); pg.click(NS + '[data-snmon]'); mon_at_least(NS, 5)
         assert 'a 32 bit (ifInOctets, ifOutOctets)' in pg.inner_text(NS + '[data-rpane="if"]')
         # result cleared with the monitor on: the monitor stops by itself
         n_ms = len(calls('snmp_monitor_stop'))
