@@ -642,13 +642,27 @@ mod tests {
         assert_eq!(m.queries[0].name().to_ascii(), "example.com.");
     }
 
+    /// UDP socket and TCP listener on the same port of 127.0.0.1. The UDP ephemeral port may
+    /// fall inside a range Windows reserves for TCP (`netsh int ipv4 show excludedportrange
+    /// protocol=tcp`): the TCP bind then fails with 10013 and another port is tried.
+    async fn bind_udp_tcp() -> (UdpSocket, tokio::net::TcpListener, SocketAddr) {
+        let mut last = None;
+        for _ in 0..50 {
+            let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            let addr = udp.local_addr().unwrap();
+            match tokio::net::TcpListener::bind(addr).await {
+                Ok(tcp) => return (udp, tcp, addr),
+                Err(e) => last = Some(e),
+            }
+        }
+        panic!("no port free for both UDP and TCP: {last:?}");
+    }
+
     /// Test DNS server: over UDP it answers "truncated", over TCP with two MX records.
     async fn fake_server() -> SocketAddr {
         use hickory_proto::rr::rdata::MX;
         use hickory_proto::rr::{RData, Record};
-        let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let addr = udp.local_addr().unwrap();
-        let tcp = tokio::net::TcpListener::bind(addr).await.unwrap();
+        let (udp, tcp, addr) = bind_udp_tcp().await;
         let reply = |req: &[u8], truncated: bool| {
             let q = Message::from_vec(req).unwrap();
             let mut r = Message::response(q.metadata.id, OpCode::Query);
@@ -842,9 +856,7 @@ mod tests {
 
     #[tokio::test]
     async fn tcp_con_domanda_diversa() {
-        let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let addr = udp.local_addr().unwrap();
-        let tcp = tokio::net::TcpListener::bind(addr).await.unwrap();
+        let (udp, tcp, addr) = bind_udp_tcp().await;
         tokio::spawn(async move {
             let mut buf = [0u8; 512];
             let (n, from) = udp.recv_from(&mut buf).await.unwrap();
