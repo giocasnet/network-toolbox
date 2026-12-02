@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.2 — 2 Dec 2026 — dependency update
+- **Dependencies**: `cookie` 0.18.2 → 0.18.3 (GHSA advisory on private cookie nonces repeating
+  after `fork()`). The app was not affected: `cookie` arrives only through Tauri, and on Windows
+  processes do not fork.
+- **Tests**: the DNS test servers retry the bind when the UDP port falls in a range Windows
+  reserves for TCP (error 10013, random failures of the build). No change to the app.
+
 ## 2.6.1 — 30 Nov 2026 — Subnet calculator with mask and chosen subdivision
 - **Subnet**: the network can be written with a dotted mask too (`172.16.24.10 255.255.252.0` or
   `172.16.24.10/255.255.252.0`), like in Subnet scan and Local network. A mask that is not
