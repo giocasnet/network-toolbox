@@ -65,12 +65,13 @@ mai richieste SET.
 
 ## Informativa sulla privacy
 
-Network Toolbox non ha componenti server, telemetria né controllo degli aggiornamenti, e non
-invia mai dati personali all'autore o a terzi. I test di rete partono dal tuo PC, solo quando li
-avvii, verso i bersagli che inserisci. L'unico traffico non avviato da uno strumento è nella
-schermata Home: un ping agli indirizzi DNS pubblici (1.1.1.1, 8.8.8.8) per mostrare la
+Network Toolbox non ha componenti server, telemetria né controllo automatico degli aggiornamenti,
+e non invia mai dati personali all'autore o a terzi. I test di rete partono dal tuo PC, solo
+quando li avvii, verso i bersagli che inserisci. L'unico traffico non avviato da uno strumento è
+nella schermata Home: un ping agli indirizzi DNS pubblici (1.1.1.1, 8.8.8.8) per mostrare la
 raggiungibilità di Internet e, quando la vista è aperta, una richiesta a `ipinfo.io` per mostrare
-l'IP pubblico. Impostazioni e profili restano sul tuo PC (password e community non vengono mai
+l'IP pubblico. "Verifica aggiornamenti" nella finestra Informazioni (ⓘ) chiede l'ultima versione
+alle API di GitHub solo quando lo premi. Impostazioni e profili restano sul tuo PC (password e community non vengono mai
 salvate).
 
 ## Licenza
@@ -117,6 +118,7 @@ nettoolbox-desktop/
 │       ├── whois.rs   whois con rimandi IANA → registro
 │       ├── subnet.rs  calcolo subnet
 │       ├── myip.rs    IP pubblico e informazioni su un IP (ipinfo.io)
+│       ├── about.rs   finestra Informazioni: versione di Windows, verifica aggiornamenti manuale (API GitHub)
 │       ├── http.rs    header HTTP: catena dei redirect e analisi di sicurezza
 │       ├── http/analyze.rs  cookie, CSP, HSTS, CDN (funzioni pure)
 │       ├── dns/domain.rs  analisi di un dominio: record, delega, DNSSEC, AXFR

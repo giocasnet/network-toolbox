@@ -229,6 +229,64 @@ if (WIN){
   WIN.onResized(syncMax); syncMax();
 }
 
+/* ── About (ⓘ button): environment details, link to the sources, manual update check.
+      Nothing is asked to GitHub until the user presses "Verifica aggiornamenti". ── */
+const about = {info: null, busy: false};
+const ARCH = {x86_64: 'x64', aarch64: 'ARM64', x86: 'x86'};
+async function aboutOpen(){
+  const dlg = $('about');
+  if (!about.info){
+    try { about.info = await TAURI.invoke('app_about'); } catch(e){ about.info = {}; }
+    const i = about.info, arch = ARCH[i.arch] || i.arch || '';
+    $('ab-version').textContent = i.version || appVersion || '—';
+    $('ab-build').textContent = (i.version || appVersion || '—') + (arch ? ' (' + arch + ')' : '');
+    $('ab-tauri').textContent = i.tauri || '—';
+    $('ab-webview').textContent = i.webview || '—';
+    $('ab-os').textContent = i.os || '—';
+  }
+  if (!dlg.open) dlg.showModal();
+  $('ab-close').focus();
+}
+$('about-btn').addEventListener('click', aboutOpen);
+$('ab-close').addEventListener('click', () => $('about').close());
+// click on the dimmed background (outside the box) closes the dialog; Esc is handled by <dialog>
+$('about').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+const openRepo = url => TAURI.invoke('open_url', {url}).catch(e => {
+  const m = $('ab-upd-msg'); m.className = 'ab-upd-msg err'; m.textContent = tauriError(e);
+});
+$('ab-repo').addEventListener('click', () => openRepo((about.info && about.info.repo) || 'https://github.com/giocasnet/network-toolbox'));
+$('ab-upd').addEventListener('click', async () => {
+  if (about.busy) return;
+  const btn = $('ab-upd'), msg = $('ab-upd-msg');
+  about.busy = true; btn.disabled = true;
+  msg.className = 'ab-upd-msg'; msg.textContent = __('Verifica in corso…');
+  try {
+    const u = await TAURI.invoke('update_check');
+    if (u.newer){
+      const when = u.published ? new Date(u.published + 'T12:00:00').toLocaleDateString(LOC, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+      msg.className = 'ab-upd-msg new';
+      msg.innerHTML = esc(when ? __('È disponibile la versione {v}, pubblicata il {d}.', {v: u.latest, d: when}) : __('È disponibile la versione {v}.', {v: u.latest}))
+        + '<br><button type="button" class="ab-link" id="ab-rel">' + esc(__('Apri la pagina della versione')) + '</button>';
+      $('ab-rel').addEventListener('click', () => openRepo(u.url));
+    } else {
+      msg.className = 'ab-upd-msg ok';
+      msg.textContent = __('Hai la versione più recente ({v}).', {v: u.current});
+    }
+  } catch(e){
+    msg.className = 'ab-upd-msg err'; msg.textContent = tauriError(e);
+  } finally {
+    about.busy = false; btn.disabled = false;
+  }
+});
+$('ab-copy').addEventListener('click', () => {
+  const rows = [['Network Toolbox', $('ab-build').textContent], ['Tauri', $('ab-tauri').textContent],
+    ['WebView2', $('ab-webview').textContent], [__('Sistema'), $('ab-os').textContent]];
+  const btn = $('ab-copy');
+  navigator.clipboard?.writeText(rows.map(r => r.join(': ')).join('\n')).then(() => {
+    btn.textContent = __('Copiato'); setTimeout(() => btn.textContent = __('Copia dati'), 1400);
+  });
+});
+
 /* ── navigation ── */
 function show(view){
   document.querySelectorAll('.nav-item').forEach(n => {

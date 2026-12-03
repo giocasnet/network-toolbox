@@ -443,5 +443,10 @@ Object.assign(window.NTB_EN = window.NTB_EN || {}, {
   'Dispositivi incorporati': 'Embedded devices',
   'Risposto a': 'Answered to',
   'senza descrizione': 'no description',
-  'fermata': 'stopped'
+  'fermata': 'stopped',
+  'Verifica in corso…': 'Checking…',
+  'È disponibile la versione {v}, pubblicata il {d}.': 'Version {v} is available, published on {d}.',
+  'È disponibile la versione {v}.': 'Version {v} is available.',
+  'Apri la pagina della versione': 'Open the release page',
+  'Hai la versione più recente ({v}).': 'You have the latest version ({v}).'
 });

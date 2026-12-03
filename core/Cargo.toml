@@ -46,8 +46,9 @@ cbc = "0.1"
 # route and adapter of the home screen (GetBestRoute, GetIfEntry2): WinSock and Ndis;
 # scans (IcmpSendEcho2Ex on a dedicated thread, WSAIoctl): System_IO and System_Threading;
 # Wi-Fi (wlanapi.dll loaded at runtime): NetworkManagement_WiFi and System_LibraryLoader;
-# certificate chain built by Windows (CertGetCertificateChain): Security_Cryptography
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Networking_WinSock", "Win32_NetworkManagement_Ndis", "Win32_System_IO", "Win32_System_Threading", "Win32_NetworkManagement_WiFi", "Win32_System_LibraryLoader", "Win32_Security_Cryptography"] }
+# certificate chain built by Windows (CertGetCertificateChain): Security_Cryptography;
+# About dialog (Windows version, opening the repository page): System_Registry, UI_Shell, UI_WindowsAndMessaging
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Networking_WinSock", "Win32_NetworkManagement_Ndis", "Win32_System_IO", "Win32_System_Threading", "Win32_NetworkManagement_WiFi", "Win32_System_LibraryLoader", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }

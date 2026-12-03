@@ -1,7 +1,7 @@
 """UI test with simulated Tauri IPC (headless Chromium).
 Usage: python -E -P dev/ui-mock/ui_smoke.py [ui folder] [screenshot folder]
 (not -I: it excludes packages installed with --user, where Playwright lives)
-The expected version (2.6.2) must be updated at every release."""
+The expected version (2.7.0) must be updated at every release."""
 import sys, pathlib, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 
@@ -23,7 +23,16 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   core: { Channel, invoke: async (cmd, args) => {
   window.__calls.push([cmd, JSON.parse(JSON.stringify(args && args.req || {}))]);
   if (cmd === 'set_lang') { window.__lang = args.lang; return null; }
-  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.6.2', os:'windows'};
+  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.7.0', os:'windows'};
+  if (cmd === 'app_about') return {version:'2.7.0', arch:'x86_64', tauri:'2.9.3', webview:'142.0.3595.80', os:'Windows 11 24H2 (build 26100.2605)', repo:'https://github.com/giocasnet/network-toolbox'};
+  // window.__upd = 'new' | 'err' | anything else (up to date)
+  if (cmd === 'update_check') {
+    if (window.__upd === 'err') throw 'GitHub non raggiungibile: timeout';
+    return window.__upd === 'new'
+      ? {current:'2.7.0', latest:'2.8.0', newer:true, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0', published:'2026-12-20'}
+      : {current:'2.7.0', latest:'2.7.0', newer:false, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.7.0', published:'2026-12-02'};
+  }
+  if (cmd === 'open_url') { window.__opened = args.url; return null; }
   if (cmd === 'internet_check') return window.__online ? {online:true, target:'1.1.1.1', rtt_ms:12.3, local_ip:'172.16.7.42'} : {online:false, target:null, rtt_ms:null};
   // "Ferma" (Stop): interrupts the running test of the same tool
   if (cmd === 'ping_stop' || cmd === 'traceroute_stop') { const f = window.__probe[cmd.replace('_stop', '')]; if (f) f(); return null; }
@@ -300,7 +309,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       'EHLO srv01.corp.example', '250-mail01.corp.example Hello', '250-SIZE 37748736', '250-STARTTLS', '250 CHUNKING [3 ms]',
       'STARTTLS', '220 2.0.0 SMTP server ready [2 ms]', '--- TLS: TLSv1.2, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, certificato verificato [21 ms]',
       'EHLO srv01.corp.example', '250-mail01.corp.example Hello', '250-AUTH NTLM LOGIN', '250 CHUNKING [2 ms]'];
-    if (r.auth) T.push('AUTH LOGIN', '334 VXNlcm5hbWU6 [1 ms]', 'dXRlbnRl', '334 UGFzc3dvcmQ6 [1 ms]', '********', '235 2.7.0 Authentication successful [40 ms]');
+    if (r.auth) T.push('AUTH LOGIN', '334 VXNlcm5hbWU6 [1 ms]', 'dXRlbnRl', '334 UGFzc3dvcmQ6 [1 ms]', '********', '235 2.8.0 Authentication successful [40 ms]');
     T.push('QUIT', '221 2.0.0 Service closing transmission channel [1 ms]');
     T.forEach(l => ch.onmessage({line:l}));
     ch.onmessage({done:true});
@@ -311,7 +320,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       C('TLS', 'ok', 'TLSv1.2, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (STARTTLS)'), C('Certificato', 'ok', 'mail01.corp.example, emesso da CORP-CA, scade tra 412 giorni'),
       C('EHLO', 'ok', 'SIZE, AUTH, CHUNKING'), C('Autenticazione offerta', 'info', 'NTLM LOGIN'), C('Dimensione massima', 'info', '36.0 MB (37748736 byte)')];
     if (r.relay) checks.push(C('Open relay', 'warn', 'Non determinabile: il mittente di prova è stato rifiutato (530 5.7.1 Client was not authenticated)'));
-    if (r.auth) checks.push(C('Login', 'ok', 'Autenticato come ' + r.user + ' (LOGIN): 235 2.7.0 Authentication successful'));
+    if (r.auth) checks.push(C('Login', 'ok', 'Autenticato come ' + r.user + ' (LOGIN): 235 2.8.0 Authentication successful'));
     checks.push(C('Tempo di transazione', 'ok', '0.112 s'));
     return {host:r.host, ip:'192.0.2.10', port:+r.port, ptr:'mail01.corp.example', ehlo_name:r.ehlo || 'srv01.corp.example', tls_mode:'starttls',
       banner:checks[1].detail, extensions:['SIZE', 'AUTH', 'CHUNKING'], auth_mechs:['NTLM', 'LOGIN'], connect_ms:4, total_ms:112, sent:false, checks, transcript:T,
@@ -853,17 +862,53 @@ with sync_playwright() as p:
         # startup: home screen, no menu item selected
         assert pg.locator('#view-home').is_visible(), 'home non visibile'
         assert pg.locator('.nav-item[aria-current]').count() == 0
-        assert pg.inner_text('#home-version') == '2.6.2'
+        assert pg.inner_text('#home-version') == '2.7.0'
         assert pg.get_attribute('.topbar .brand', 'title') == 'SRV01.corp.example · 172.16.7.42'
         assert pg.locator('#brand-host').count() == 0 and 'App desktop' not in pg.inner_text('.topbar')
         assert pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().height") == 40
         assert pg.evaluate("(() => { const a = document.getElementById('home-btn').getBoundingClientRect(), b = document.getElementById('svc').getBoundingClientRect(); return a.height === b.height && a.top === b.top; })()")
         # single bar: status on the right, before Theme and Home, then the window buttons
-        xs = pg.evaluate("['theme-btn','home-btn','svc','win-min','win-max','win-close'].map(i => document.getElementById(i).getBoundingClientRect().x)")
+        xs = pg.evaluate("['theme-btn','home-btn','about-btn','svc','win-min','win-max','win-close'].map(i => document.getElementById(i).getBoundingClientRect().x)")
         assert xs == sorted(xs) and xs[0] > 600, xs
         assert pg.locator('#win-ctl').is_visible()
         pg.click('#win-min'); pg.click('#win-max'); pg.click('#win-close')
         assert pg.evaluate('window.__win') == ['min', 'max', 'close']
+        # About: details only when opened, the update check only from its button
+        assert not pg.locator('#about').is_visible()
+        assert not any(c[0] in ('app_about', 'update_check') for c in pg.evaluate('window.__calls'))
+        pg.click('#about-btn')
+        assert pg.locator('#about').is_visible()
+        assert pg.inner_text('#ab-version') == '2.7.0' and pg.inner_text('#ab-build') == '2.7.0 (x64)'
+        assert pg.inner_text('#ab-os') == 'Windows 11 24H2 (build 26100.2605)' and pg.inner_text('#ab-webview') == '142.0.3595.80'
+        assert pg.evaluate("document.activeElement.id") == 'ab-close'
+        assert not any(c[0] == 'update_check' for c in pg.evaluate('window.__calls'))
+        pg.screenshot(path=str(OUT / f'about-{theme}.png'))
+        pg.click('#ab-repo')
+        assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox'
+        pg.click('#ab-upd')
+        pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('ok')")
+        assert pg.inner_text('#ab-upd-msg') == 'Hai la versione più recente (2.7.0).'
+        pg.evaluate("window.__upd = 'new'"); pg.click('#ab-upd')
+        pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('new')")
+        assert 'È disponibile la versione 2.8.0, pubblicata il 20 dicembre 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
+        pg.screenshot(path=str(OUT / f'about-nuova-{theme}.png'))
+        pg.click('#ab-rel')
+        assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0'
+        pg.evaluate("window.__upd = 'err'"); pg.click('#ab-upd')
+        pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('err')")
+        assert pg.inner_text('#ab-upd-msg') == 'GitHub non raggiungibile: timeout'
+        pg.evaluate("window.__upd = ''")
+        assert len([c for c in pg.evaluate('window.__calls') if c[0] == 'update_check']) == 3
+        pg.click('#ab-copy')
+        assert pg.evaluate('window.__copied') == ('Network Toolbox: 2.7.0 (x64)\nTauri: 2.9.3\nWebView2: 142.0.3595.80\n'
+                                                  'Sistema: Windows 11 24H2 (build 26100.2605)'), pg.evaluate('window.__copied')
+        pg.keyboard.press('Escape')
+        assert not pg.locator('#about').is_visible()
+        pg.click('#about-btn'); pg.click('#ab-close')
+        assert not pg.locator('#about').is_visible()
+        pg.click('#about-btn'); pg.mouse.click(30, 840)   # dimmed background
+        assert not pg.locator('#about').is_visible()
+        assert len([c for c in pg.evaluate('window.__calls') if c[0] == 'app_about']) == 1
         assert 'down' not in pg.get_attribute('#svc', 'class')
         assert 'Internet raggiungibile' in pg.get_attribute('#svc', 'title')
         # images loaded
@@ -897,7 +942,7 @@ with sync_playwright() as p:
         assert pg.evaluate("""Promise.all(['home-map.webp', 'home-ground.webp'].map(u => new Promise(ok => {
           const i = new Image(); i.onload = () => ok(i.naturalWidth > 1000); i.onerror = () => ok(false); i.src = u; }))).then(r => r.every(Boolean))""")
         cr = pg.inner_text('.side-credits')
-        assert 'Versione 2.6.2' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
+        assert 'Versione 2.7.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
         for w, h in ((1000, 640), (1920, 1080), (1269, 700)):
             pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(100)
             home_layout(pg, theme)
@@ -2227,7 +2272,7 @@ with sync_playwright() as p:
         assert 'Segreta' not in txt and '********' in txt and 'Trascrizione della sessione' in txt, txt
         assert pg.locator('#res-smtp .smtp-checks tbody tr').count() == 13
         assert pg.locator('#res-smtp .smtp-checks .pill.warn').count() == 1
-        assert 'mail.example.it' in txt and '235 2.7.0' in txt
+        assert 'mail.example.it' in txt and '235 2.8.0' in txt
         pg.set_viewport_size({'width': 1269, 'height': 1900})
         pg.evaluate("document.querySelector('main').scrollTop = 0"); pg.wait_for_timeout(450)
         pg.screenshot(path=str(OUT / f'smtp-{theme}.png'))
@@ -2390,6 +2435,17 @@ with sync_playwright() as p:
     assert pg.get_attribute('html', 'data-theme') == 'dark' and pg.get_attribute('html', 'lang') == 'en'
     assert pg.evaluate('window.__lang') == 'en' and pg.evaluate("localStorage.getItem('ntb-lang')") == 'en'
     assert 'Diagnostics' in pg.inner_text('.sidebar')
+    # About in English
+    assert pg.get_attribute('#about-btn', 'title') == 'About Network Toolbox'
+    pg.click('#about-btn')
+    ab = pg.inner_text('#about')
+    assert all(s in ab for s in ('Version', 'System', 'Licence', 'Source code', 'Updates', 'Check for updates', 'Copy details', 'Close')), ab
+    assert not any(s in ab for s in ('Versione', 'Sistema', 'Aggiornamenti', 'Chiudi')), ab
+    pg.evaluate("window.__upd = 'new'"); pg.click('#ab-upd')
+    pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('new')")
+    assert 'Version 2.8.0 is available, published on 20 December 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
+    assert pg.inner_text('#ab-rel') == 'Open the release page'
+    pg.screenshot(path=str(OUT / 'about-en.png'))
     pg.close()
     # existing installation (other ntb-* options, no stored language): stays Italian
     pg = b.new_page(viewport={'width': 1269, 'height': 860})

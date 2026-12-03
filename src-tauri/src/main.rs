@@ -581,6 +581,44 @@ fn app_info() -> AppInfo {
     }
 }
 
+/// Details for the "About" dialog.
+#[derive(Serialize)]
+struct AboutInfo {
+    version: String,
+    /// x86_64, aarch64
+    arch: String,
+    tauri: String,
+    /// WebView2 runtime version (empty if it cannot be read).
+    webview: String,
+    /// "Windows 11 24H2 (build 26100.2605)"
+    os: String,
+    repo: String,
+}
+
+#[tauri::command]
+fn app_about() -> AboutInfo {
+    AboutInfo {
+        version: env!("CARGO_PKG_VERSION").into(),
+        arch: std::env::consts::ARCH.into(),
+        tauri: tauri::VERSION.into(),
+        webview: tauri::webview_version().unwrap_or_default(),
+        os: ntb_core::about::os_version(),
+        repo: ntb_core::about::REPO_URL.into(),
+    }
+}
+
+/// Manual check for a newer release on GitHub (only from the button in "About").
+#[tauri::command]
+async fn update_check() -> Result<ntb_core::about::Update, String> {
+    ntb_core::about::check().await
+}
+
+/// Opens a page of the repository in the default browser (other addresses are refused).
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    ntb_core::about::open_url(&url)
+}
+
 /// Marker file that turns on portable mode when it sits next to the executable.
 const PORTABLE_MARKER: &str = "portable.txt";
 
@@ -667,6 +705,9 @@ fn main() {
             internet_check,
             net_path,
             app_info,
+            app_about,
+            update_check,
+            open_url,
             set_lang
         ])
         .manage(LanState::default())

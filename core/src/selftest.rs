@@ -217,6 +217,15 @@ mod tests {
         }
     }
 
+    /// "About": Windows version read from the registry (stays on the PC, no network).
+    #[test]
+    #[ignore = "collaudo manuale: stampa la versione di Windows letta dal registro"]
+    fn collaudo_about() {
+        for l in crate::about::diagnose() {
+            println!("{l}");
+        }
+    }
+
     /// Protected clipboard: copies a dummy text, checks that the sequence number read
     /// while the clipboard was open is still the current one after closing it (otherwise
     /// the automatic clearing would never act) and clears it. It replaces what is in the

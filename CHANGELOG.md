@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.0 — 3 Dec 2026 — About dialog with manual update check
+- **About**: new ⓘ button in the top bar, next to Home. It opens a dialog with version and
+  architecture, Tauri and WebView2 versions, the Windows version (read from the registry), licence
+  and a link to the source code; "Copy details" copies them for a bug report. It closes with Esc,
+  "Close" or a click outside the box.
+- **Updates**: "Check for updates" in the About dialog asks GitHub for the latest published
+  release, only when pressed (never at startup or in the background), and says whether a newer
+  version exists, with a link to its page. Nothing is downloaded or installed. The browser opens
+  only pages of the project repository.
+- **Wi-Fi**: the adapter list is empty instead of failing if Windows returns no list.
+
 ## 2.6.2 — 2 Dec 2026 — dependency update
 - **Dependencies**: `cookie` 0.18.2 → 0.18.3 (GHSA advisory on private cookie nonces repeating
   after `fork()`). The app was not affected: `cookie` arrives only through Tauri, and on Windows

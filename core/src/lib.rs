@@ -4,6 +4,7 @@
 //! traceroute) emit events line by line through a closure, so the same code
 //! serves both the live mode and the single-response mode.
 
+pub mod about;
 pub mod blacklist;
 pub mod bonjour;
 pub mod clipboard;

@@ -248,5 +248,12 @@ window.NTB_EN = Object.assign(window.NTB_EN || {}, {
   'Racchiudi': 'Wrap in',
   'Ascolta per': 'Listen for',
   'Elenca i servizi annunciati con Bonjour (mDNS e DNS-SD): stampanti, AirPlay, condivisioni file, SSH, interfacce web, dispositivi smart. Invia solo domande multicast (UDP 5353) su ogni scheda IPv4 e raccoglie le risposte: non scrive e non annuncia nulla. Vede solo la rete a cui è collegata ogni scheda: il multicast non attraversa i router e alcuni access point Wi-Fi isolano i client.': 'Lists the services announced with Bonjour (mDNS and DNS-SD): printers, AirPlay, file shares, SSH, web interfaces, smart devices. It only sends multicast questions (UDP 5353) on every IPv4 adapter and collects the replies: it writes nothing and announces nothing. It only sees the network each adapter is attached to: multicast does not cross routers and some Wi-Fi access points isolate clients.',
-  'Cerca i dispositivi UPnP con una ricerca SSDP (multicast UDP 1900) su ogni scheda IPv4, poi legge la descrizione di ciascuno: produttore, modello, servizi. Un router con UPnP IGD attivo permette ai programmi della rete di aprire porte verso Internet: viene segnalato. L\'app non invia comandi ai dispositivi e non legge le porte già aperte sul router.': 'Looks for UPnP devices with an SSDP search (multicast UDP 1900) on every IPv4 adapter, then reads each one\'s description: manufacturer, model, services. A router with UPnP IGD enabled lets programs on the network open ports to the Internet: it is flagged. The app sends no commands to the devices and does not read the ports already open on the router.'
+  'Cerca i dispositivi UPnP con una ricerca SSDP (multicast UDP 1900) su ogni scheda IPv4, poi legge la descrizione di ciascuno: produttore, modello, servizi. Un router con UPnP IGD attivo permette ai programmi della rete di aprire porte verso Internet: viene segnalato. L\'app non invia comandi ai dispositivi e non legge le porte già aperte sul router.': 'Looks for UPnP devices with an SSDP search (multicast UDP 1900) on every IPv4 adapter, then reads each one\'s description: manufacturer, model, services. A router with UPnP IGD enabled lets programs on the network open ports to the Internet: it is flagged. The app sends no commands to the devices and does not read the ports already open on the router.',
+  'Informazioni su Network Toolbox': 'About Network Toolbox',
+  'Strumenti di diagnostica di rete per amministratori di sistema. I test partono da questo PC.': 'Network diagnostic tools for system administrators. The tests start from this PC.',
+  'Licenza': 'Licence',
+  'Sorgenti': 'Source code',
+  'Aggiornamenti': 'Updates',
+  'Verifica aggiornamenti': 'Check for updates',
+  'Copia dati': 'Copy details'
 });

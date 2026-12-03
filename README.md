@@ -64,11 +64,12 @@ products will record the scans. SNMP access is read-only: the app never sends SE
 
 ## Privacy policy
 
-Network Toolbox has no server component, no telemetry and no update check, and it never sends
-personal data to the author or to any third party. Network tests start from your PC, only when
-you run them, towards the targets you enter. The only traffic that is not started by a tool is on
-the Home screen: a ping to public DNS addresses (1.1.1.1, 8.8.8.8) to show Internet reachability
-and, when the view is open, a request to `ipinfo.io` to show your public IP. Settings and
+Network Toolbox has no server component, no telemetry and no automatic update check, and it never
+sends personal data to the author or to any third party. Network tests start from your PC, only
+when you run them, towards the targets you enter. The only traffic that is not started by a tool is
+on the Home screen: a ping to public DNS addresses (1.1.1.1, 8.8.8.8) to show Internet reachability
+and, when the view is open, a request to `ipinfo.io` to show your public IP. "Check for updates"
+in the About dialog (ⓘ) asks the GitHub API for the latest release only when you press it. Settings and
 profiles stay on your PC (passwords and community strings are never saved).
 
 ## Licence
@@ -114,6 +115,7 @@ nettoolbox-desktop/
 │       ├── whois.rs   whois with IANA → registry referrals
 │       ├── subnet.rs  subnet calculator
 │       ├── myip.rs    public IP and information about an IP (ipinfo.io)
+│       ├── about.rs   About dialog: Windows version, manual update check (GitHub API)
 │       ├── http.rs    HTTP headers: redirect chain and security analysis
 │       ├── http/analyze.rs  cookies, CSP, HSTS, CDN (pure functions)
 │       ├── dns/domain.rs  domain analysis: records, delegation, DNSSEC, AXFR
