@@ -302,6 +302,9 @@ pub fn adapters() -> Result<Vec<RawAdapter>, BackendError> {
     if r != 0 {
         return Err(BackendError::Other(r));
     }
+    if list.is_null() {
+        return Ok(Vec::new());
+    }
     let _m = Mem(c.api, list as *mut c_void);
     let n = unsafe { (*list).dwNumberOfItems } as usize;
     let base = unsafe { addr_of!((*list).InterfaceInfo) } as *const WLAN_INTERFACE_INFO;
