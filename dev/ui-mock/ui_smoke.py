@@ -643,7 +643,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   }
   // SNMP. Whole device (snmp_device, with the sections on the Channel): "sw-core01…" = switch with
   // 10 interfaces, 4 LLDP neighbours, 61 MACs; "fw01" = router without LLDP or MAC table (ARP only, 32-bit counters);
-  // "lento" = one section every 300 ms until stopped; "muto" = no reply. The security checks
+  // "lento" = first section for 1 s, then the second until stopped; "muto" = no reply. The security checks
   // depend on the request. snmp: get, walk and table ("ifTable" = 310 rows, "lldpRemTable" = empty).
   // snmp_monitor: one sample every 25 ms (simulated time: 5 s per sample) until stopped.
   if (cmd === 'snmp_names') return [
@@ -736,7 +736,9 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
     const names = ['Sistema', on('interfaces') && 'Interfacce', on('neighbors') && 'Vicini', on('fdb') && 'MAC e ARP', on('resources') && 'Risorse', on('printer') && 'Stampante'].filter(Boolean);
     for (let i = 0; i < names.length; i++) {
       args.onEvent.onmessage({step: {name: names[i], done: i, total: names.length}});
-      if (r.host === 'lento') await wait(300);
+      // "lento": the first step for 1 s, then it waits on the second until stopped (a step shown for
+      // a few hundred ms is missed by Playwright on a slow runner)
+      if (r.host === 'lento') await wait(i ? 60000 : 1000);
       if (stopped) break;
     }
     const I = (index, name, alias, state, speed, ie, idc, kind) => ({index, name, alias, kind: kind || 'ethernetCsmacd', mtu: 1500, speed_bps: speed, mac: speed ? '02:00:5e:00:00:' + String(index % 100).padStart(2, '0') : '', state, changed_s: 3542400,
