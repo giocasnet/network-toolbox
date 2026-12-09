@@ -1,11 +1,11 @@
-//! Number converter: decimal, hexadecimal, binary (and 32-bit IPv4).
+//! Number converter: decimal, hexadecimal, binary (and 32-bit IPv4, 128-bit IPv6).
 //!
 //! Fixed widths of 8/16/32/64 bits, signed or unsigned (two's complement), or
 //! free width up to `MAX_BITS` bits, unsigned only. Everything is local.
 
 use crate::{t, tf, Result};
 use serde::{Deserialize, Serialize};
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 /// Limit of the free width.
 pub const MAX_BITS: u32 = 1024;
@@ -14,7 +14,7 @@ pub const MAX_BITS: u32 = 1024;
 pub struct NumReq {
     /// Text typed by the user in the `base` field.
     pub value: String,
-    /// "dec", "hex", "bin" or "ip".
+    /// "dec", "hex", "bin", "ip" or "ip6".
     pub base: String,
     /// "8", "16", "32", "64" or "free" (empty = free).
     #[serde(default)]
@@ -41,6 +41,8 @@ pub struct NumResult {
     /// Value read with the bytes in reverse order (little endian), unsigned.
     pub swapped: Option<String>,
     pub ipv4: Option<String>,
+    /// Only with free width, for values up to 128 bits.
+    pub ipv6: Option<String>,
     pub ascii: Option<String>,
     /// Bits set to 1 and position of the highest bit set to 1.
     pub ones: u32,
@@ -310,6 +312,21 @@ fn parse_ip(s: &str) -> Result<Parsed> {
     })
 }
 
+fn parse_ip6(s: &str) -> Result<Parsed> {
+    let ip: Ipv6Addr = s.trim().parse().map_err(|_| {
+        t!(
+            "Indirizzo IPv6 non valido (es. 2001:db8::10)",
+            "Invalid IPv6 address (e.g. 2001:db8::10)"
+        )
+        .to_string()
+    })?;
+    Ok(Parsed {
+        mag: Big::from_u128(u128::from(ip)),
+        neg: false,
+        digits_bits: 128,
+    })
+}
+
 // ───────────────────────── formatting ─────────────────────────
 
 /// Thousands with a dot, Italian style (the same in both languages).
@@ -421,6 +438,7 @@ pub fn run(req: NumReq) -> Result<NumResult> {
         "hex" => parse_hex(&req.value)?,
         "bin" => parse_bin(&req.value)?,
         "ip" => parse_ip(&req.value)?,
+        "ip6" => parse_ip6(&req.value)?,
         b => return Err(tf!("Base non valida: {b}", "Invalid base: {b}")),
     };
 
@@ -515,6 +533,10 @@ pub fn run(req: NumReq) -> Result<NumResult> {
         _ => None,
     }
     .map(|v| Ipv4Addr::from(v as u32).to_string());
+    let ipv6 = match width {
+        None if bits <= 128 => raw.to_u128().map(|v| Ipv6Addr::from(v).to_string()),
+        _ => None,
+    };
     let ones = raw_bits.bytes().filter(|&b| b == b'1').count() as u32;
     let msb = raw.bit_len().checked_sub(1);
 
@@ -532,6 +554,7 @@ pub fn run(req: NumReq) -> Result<NumResult> {
         bytes_le: hex_le.join(" "),
         swapped,
         ipv4,
+        ipv6,
         ascii: ascii(&bytes),
         ones,
         msb,
@@ -681,6 +704,35 @@ mod tests {
             conv("C0000201", "hex", "free", false).ipv4.as_deref(),
             Some("192.0.2.1")
         );
+    }
+
+    #[test]
+    fn ipv6() {
+        let r = conv("2001:db8::10", "ip6", "free", false);
+        assert_eq!(r.bits, 128);
+        assert_eq!(hex_compact(&r.raw), "20010DB8000000000000000000000010");
+        assert_eq!(r.ipv6.as_deref(), Some("2001:db8::10"));
+        assert_eq!(r.dec, "42540766411282592856903984951653826576");
+        assert_eq!(r.ipv4, None);
+        // back from the decimal and the hexadecimal
+        assert_eq!(
+            conv(&r.dec, "dec", "free", false).ipv6.as_deref(),
+            Some("2001:db8::10")
+        );
+        assert_eq!(conv("::1", "ip6", "free", false).dec, "1");
+        assert_eq!(
+            conv("::ffff:192.0.2.1", "ip6", "free", false)
+                .ipv6
+                .as_deref(),
+            Some("::ffff:192.0.2.1")
+        );
+        // only with free width and up to 128 bits
+        assert_eq!(conv("255", "dec", "32", false).ipv6, None);
+        assert_eq!(conv(&"F".repeat(33), "hex", "free", false).ipv6, None);
+        assert!(err("2001:db8::zz", "ip6", "free", false).contains("IPv6 non valido"));
+        let _g = crate::i18n::scoped(crate::i18n::Lang::En);
+        let e = err("2001:db8::zz", "ip6", "free", false);
+        assert_eq!(e, "Invalid IPv6 address (e.g. 2001:db8::10)");
     }
 
     #[test]

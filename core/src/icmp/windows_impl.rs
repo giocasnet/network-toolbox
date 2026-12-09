@@ -8,12 +8,13 @@
 //!   starts all the requests on one handle and receives the replies as APCs
 //!   while waiting: no thread per probe. If the engine does not start or does not
 //!   answer, the caller falls back to `echo_blocking`.
+//! - `echo6_blocking` (`Icmp6SendEcho2`, synchronous): IPv6 for ping and traceroute.
 
 use super::{Echo, EchoOpts, Status, PAYLOAD};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, TryRecvError};
 use std::sync::{Mutex, OnceLock};
@@ -23,12 +24,12 @@ use windows_sys::Win32::Foundation::{
     GetLastError, ERROR_IO_PENDING, HANDLE, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    FreeMibTable, GetIpNetTable2, IcmpCloseHandle, IcmpCreateFile, IcmpParseReplies, IcmpSendEcho,
-    IcmpSendEcho2Ex, SendARP, ICMP_ECHO_REPLY, IP_OPTION_INFORMATION, MIB_IPNET_ROW2,
-    MIB_IPNET_TABLE2,
+    FreeMibTable, GetIpNetTable2, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle, IcmpCreateFile,
+    IcmpParseReplies, IcmpSendEcho, IcmpSendEcho2Ex, SendARP, ICMPV6_ECHO_REPLY_LH,
+    ICMP_ECHO_REPLY, IP_OPTION_INFORMATION, MIB_IPNET_ROW2, MIB_IPNET_TABLE2,
 };
 use windows_sys::Win32::Networking::WinSock::{
-    NlnsDelay, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale, AF_INET,
+    NlnsDelay, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale, AF_INET, AF_INET6, SOCKADDR_IN6,
 };
 use windows_sys::Win32::System::Threading::{
     GetCurrentThreadId, OpenThread, QueueUserAPC, SleepEx, INFINITE, THREAD_SET_CONTEXT,
@@ -45,17 +46,23 @@ const IP_PACKET_TOO_BIG: u32 = 11009;
 const IP_REQ_TIMED_OUT: u32 = 11010;
 const IP_TTL_EXPIRED_TRANSIT: u32 = 11013;
 const IP_TTL_EXPIRED_REASSEM: u32 = 11014;
+// ICMPv6 only (the hop limit exceeded is IP_TTL_EXPIRED_TRANSIT, 11013)
+const IP_DEST_UNREACHABLE: u32 = 11040;
+const IP_TIME_EXCEEDED: u32 = 11041;
+const IP_DEST_SCOPE_MISMATCH: u32 = 11045;
 
 fn status_of(code: u32) -> Status {
     match code {
         IP_SUCCESS => Status::Reply,
-        IP_TTL_EXPIRED_TRANSIT | IP_TTL_EXPIRED_REASSEM => Status::TtlExpired,
+        IP_TTL_EXPIRED_TRANSIT | IP_TTL_EXPIRED_REASSEM | IP_TIME_EXCEEDED => Status::TtlExpired,
         IP_PACKET_TOO_BIG => Status::TooBig,
         IP_REQ_TIMED_OUT => Status::Timeout,
         IP_DEST_NET_UNREACHABLE
         | IP_DEST_HOST_UNREACHABLE
         | IP_DEST_PROT_UNREACHABLE
-        | IP_DEST_PORT_UNREACHABLE => Status::Unreachable,
+        | IP_DEST_PORT_UNREACHABLE
+        | IP_DEST_UNREACHABLE
+        | IP_DEST_SCOPE_MISMATCH => Status::Unreachable,
         other => Status::Error(other),
     }
 }
@@ -95,7 +102,8 @@ unsafe fn parse_reply(
     kernel_rtt: bool,
 ) -> Echo {
     let reply = &*(buf.as_ptr() as *const ICMP_ECHO_REPLY);
-    let from = (reply.Address != 0).then(|| Ipv4Addr::from(reply.Address.to_ne_bytes()));
+    let from =
+        (reply.Address != 0).then(|| IpAddr::V4(Ipv4Addr::from(reply.Address.to_ne_bytes())));
     // With an expired TTL some Windows versions return 0 but still fill
     // the reply with the router's address: in that case we use it.
     let code = if n > 0 || (from.is_some() && reply.Status != IP_SUCCESS) {
@@ -173,6 +181,82 @@ pub fn echo_blocking(dest: Ipv4Addr, o: EchoOpts, timeout_ms: u32) -> Echo {
         let last_error = if n == 0 { GetLastError() } else { 0 };
         IcmpCloseHandle(handle);
         parse_reply(&buf, n, last_error, rtt_ms, false)
+    }
+}
+
+/// ICMPv6 echo (`Icmp6SendEcho2`, synchronous). The hop limit goes in
+/// `IP_OPTION_INFORMATION.Ttl`; the reply does not report the hop limit received.
+pub fn echo6_blocking(dest: Ipv6Addr, o: EchoOpts, timeout_ms: u32) -> Echo {
+    let mut buf = vec![0u64; (size_of::<ICMPV6_ECHO_REPLY_LH>() + reply_len(o.size)).div_ceil(8)];
+    let data = vec![b'a'; o.size];
+    unsafe {
+        let handle = Icmp6CreateFile();
+        if handle == INVALID_HANDLE_VALUE {
+            return error(GetLastError());
+        }
+        let mut opts: IP_OPTION_INFORMATION = std::mem::zeroed();
+        opts.Ttl = o.ttl;
+        let mut src: SOCKADDR_IN6 = std::mem::zeroed();
+        src.sin6_family = AF_INET6;
+        let mut dst: SOCKADDR_IN6 = std::mem::zeroed();
+        dst.sin6_family = AF_INET6;
+        dst.sin6_addr.u.Byte = dest.octets();
+
+        let t0 = Instant::now();
+        let n = Icmp6SendEcho2(
+            handle,
+            std::ptr::null_mut(),
+            None,
+            std::ptr::null(),
+            &src,
+            &dst,
+            data.as_ptr() as *const c_void,
+            o.size as u16,
+            &opts,
+            buf.as_mut_ptr() as *mut c_void,
+            (buf.len() * 8) as u32,
+            timeout_ms,
+        );
+        let rtt_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let last_error = if n == 0 { GetLastError() } else { 0 };
+        IcmpCloseHandle(handle);
+        parse_reply6(&buf, n, last_error, rtt_ms)
+    }
+}
+
+/// Parses the buffer filled by `Icmp6SendEcho2` (an `ICMPV6_ECHO_REPLY` at the start).
+///
+/// # Safety
+/// `buf` must be the buffer passed to the call, at least as large as `ICMPV6_ECHO_REPLY_LH`.
+unsafe fn parse_reply6(buf: &[u64], n: u32, last_error: u32, measured_ms: f64) -> Echo {
+    let reply = &*(buf.as_ptr() as *const ICMPV6_ECHO_REPLY_LH);
+    // packed structure: the fields are copied out before use
+    let addr = reply.Address;
+    let words = addr.sin6_addr;
+    let mut bytes = [0u8; 16];
+    for (i, w) in words.iter().enumerate() {
+        bytes[i * 2..i * 2 + 2].copy_from_slice(&w.to_ne_bytes());
+    }
+    let from = (bytes != [0u8; 16]).then(|| IpAddr::V6(Ipv6Addr::from(bytes)));
+    let reply_status = reply.Status;
+    let code = if n > 0 || (from.is_some() && reply_status != IP_SUCCESS) {
+        reply_status
+    } else {
+        last_error
+    };
+    let status = match status_of(code) {
+        Status::Reply if n == 0 => Status::Timeout,
+        s => s,
+    };
+    Echo {
+        status,
+        from: if status == Status::Timeout {
+            None
+        } else {
+            from
+        },
+        rtt_ms: measured_ms,
+        ttl: None,
     }
 }
 

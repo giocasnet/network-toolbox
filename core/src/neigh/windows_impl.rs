@@ -1,25 +1,30 @@
 //! Neighbours on Windows: ARP and NDP table with `GetIpNetTable2(AF_UNSPEC)`, IPv6
 //! routes announced by routers with `GetIpForwardTable2`, adapter names with
-//! `GetIfEntry2`, echo to `ff02::1` with `Icmp6SendEcho2`.
+//! `GetIfEntry2`, echo to `ff02::1` with `Icmp6SendEcho2`, addresses of this PC with
+//! `GetUnicastIpAddressTable(AF_UNSPEC)`.
 //!
 //! Paths: if the unified table cannot be read it falls back to the IPv4-only table
 //! already tested (`icmp::neighbors_v4`) and `source` says so; routes and adapters
 //! that cannot be read become a note, not an error.
 
-use super::{NState, ProbeInfo, Raw, RawNeighbor, RawRoute6};
+use super::{NState, OwnOrigin, OwnState, ProbeInfo, Raw, RawNeighbor, RawOwn, RawRoute6};
 use std::ffi::c_void;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfEntry2, GetIpForwardTable2, GetIpInterfaceTable, GetIpNetTable2,
-    Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle, ICMPV6_ECHO_REPLY_LH, MIB_IF_ROW2,
-    MIB_IPFORWARD_ROW2, MIB_IPFORWARD_TABLE2, MIB_IPINTERFACE_ROW, MIB_IPINTERFACE_TABLE,
-    MIB_IPNET_ROW2, MIB_IPNET_TABLE2,
+    GetUnicastIpAddressTable, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle,
+    ICMPV6_ECHO_REPLY_LH, MIB_IF_ROW2, MIB_IPFORWARD_ROW2, MIB_IPFORWARD_TABLE2,
+    MIB_IPINTERFACE_ROW, MIB_IPINTERFACE_TABLE, MIB_IPNET_ROW2, MIB_IPNET_TABLE2,
+    MIB_UNICASTIPADDRESS_ROW, MIB_UNICASTIPADDRESS_TABLE,
 };
 use windows_sys::Win32::Networking::WinSock::{
-    NlnsDelay, NlnsIncomplete, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale, AF_INET,
-    AF_INET6, AF_UNSPEC, SOCKADDR_IN6, SOCKADDR_INET,
+    IpDadStateDeprecated, IpDadStateDuplicate, IpDadStatePreferred, IpDadStateTentative,
+    IpPrefixOriginDhcp, IpPrefixOriginManual, IpPrefixOriginRouterAdvertisement,
+    IpPrefixOriginWellKnown, IpSuffixOriginDhcp, IpSuffixOriginLinkLayerAddress, NlnsDelay,
+    NlnsIncomplete, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale, AF_INET, AF_INET6,
+    AF_UNSPEC, SOCKADDR_IN6, SOCKADDR_INET,
 };
 
 /// `NlroRouterAdvertisement` (NL_ROUTE_ORIGIN).
@@ -65,6 +70,88 @@ fn iface_info(index: u32) -> Option<(String, u32, bool)> {
         return None;
     }
     Some((wide(&row.Alias), row.Type, row.OperStatus == IF_OPER_UP))
+}
+
+/// MAC of an adapter (6 bytes), if it has one.
+fn iface_mac(index: u32) -> Option<[u8; 6]> {
+    let mut row: MIB_IF_ROW2 = unsafe { std::mem::zeroed() };
+    row.InterfaceIndex = index;
+    if unsafe { GetIfEntry2(&mut row) } != 0 || row.PhysicalAddressLength != 6 {
+        return None;
+    }
+    let mut m = [0u8; 6];
+    m.copy_from_slice(&row.PhysicalAddress[..6]);
+    (m != [0u8; 6]).then_some(m)
+}
+
+fn lifetime(s: u32) -> Option<u32> {
+    (s != u32::MAX).then_some(s)
+}
+
+/// Origin of an address from the prefix and suffix origin.
+fn origin_of(r: &MIB_UNICASTIPADDRESS_ROW, ip: &IpAddr) -> OwnOrigin {
+    let link_local = match ip {
+        IpAddr::V4(a) => a.is_link_local(),
+        IpAddr::V6(a) => a.segments()[0] & 0xffc0 == 0xfe80,
+    };
+    match r.PrefixOrigin {
+        _ if link_local => OwnOrigin::LinkLocal,
+        x if x == IpPrefixOriginManual => OwnOrigin::Manual,
+        x if x == IpPrefixOriginDhcp => OwnOrigin::Dhcp,
+        x if x == IpPrefixOriginRouterAdvertisement => {
+            if r.SuffixOrigin == IpSuffixOriginDhcp {
+                OwnOrigin::Dhcp
+            } else {
+                OwnOrigin::Slaac
+            }
+        }
+        x if x == IpPrefixOriginWellKnown && r.SuffixOrigin == IpSuffixOriginLinkLayerAddress => {
+            OwnOrigin::LinkLocal
+        }
+        _ => OwnOrigin::Other,
+    }
+}
+
+/// Addresses of this PC on the active adapters (no loopback, no tunnels).
+fn own_addresses() -> Option<Vec<RawOwn>> {
+    let mut out = vec![];
+    unsafe {
+        let mut table: *mut MIB_UNICASTIPADDRESS_TABLE = std::ptr::null_mut();
+        if GetUnicastIpAddressTable(AF_UNSPEC, &mut table) != 0 || table.is_null() {
+            return None;
+        }
+        let n = (*table).NumEntries as usize;
+        let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), n);
+        for r in rows {
+            let Some(ip) = sockaddr(&r.Address) else {
+                continue;
+            };
+            match iface_info(r.InterfaceIndex) {
+                Some((_, t, up)) if up && t != IF_TYPE_LOOPBACK && t != IF_TYPE_TUNNEL => {}
+                _ => continue,
+            }
+            let state = match r.DadState {
+                x if x == IpDadStatePreferred => OwnState::Preferred,
+                x if x == IpDadStateDeprecated => OwnState::Deprecated,
+                x if x == IpDadStateTentative => OwnState::Tentative,
+                x if x == IpDadStateDuplicate => OwnState::Duplicate,
+                _ => OwnState::Other,
+            };
+            out.push(RawOwn {
+                iface: r.InterfaceIndex,
+                ip,
+                prefix_len: r.OnLinkPrefixLength,
+                origin: origin_of(r, &ip),
+                state,
+                valid_s: lifetime(r.ValidLifetime),
+                preferred_s: lifetime(r.PreferredLifetime),
+                // this table does not tell temporary (privacy) addresses apart
+                temporary: false,
+            });
+        }
+        FreeMibTable(table as *const c_void);
+    }
+    Some(out)
 }
 
 fn neighbors_all() -> Option<Vec<RawNeighbor>> {
@@ -174,8 +261,27 @@ pub fn read() -> Option<Raw> {
             .into(),
         ),
     }
+    match own_addresses() {
+        Some(o) => raw.own = o,
+        None => raw.notes.push(
+            crate::t!(
+                "Indirizzi di questo PC non leggibili.",
+                "The addresses of this PC cannot be read."
+            )
+            .into(),
+        ),
+    }
+    let mut own_ifaces: Vec<u32> = raw.own.iter().map(|o| o.iface).collect();
+    own_ifaces.sort_unstable();
+    own_ifaces.dedup();
+    for &i in &own_ifaces {
+        if let Some(m) = iface_mac(i) {
+            raw.macs.insert(i, m);
+        }
+    }
     let mut seen: Vec<u32> = raw.neighbors.iter().map(|n| n.iface).collect();
     seen.extend(raw.routes6.iter().map(|r| r.iface));
+    seen.extend(own_ifaces);
     seen.sort_unstable();
     seen.dedup();
     for i in seen {

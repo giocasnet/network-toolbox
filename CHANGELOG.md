@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.8.0 — 9 Dec 2026 — IPv6 in the network tools, IPv6 subnet calculator and "How it works" panels
+- **Subnet**: new IPv4 | IPv6 selector in the heading (the choice is remembered; typing an address
+  of the other version switches it). For IPv6 the calculator shows the network, the exact number
+  of addresses (also as a power of two), the /64 networks it contains, first and last address,
+  expanded form, mask, address type (global, ULA, link-local, deprecated site-local, documentation,
+  multicast, 6to4, Teredo, NAT64…) and the `ip6.arpa` reverse zones (several when the prefix is not
+  a multiple of 4). A bar shows the network and host parts of the 128 bits. "Split into" lists the
+  longer prefixes (default: the next multiple of 4, up to /64) and the subdivision table shows the
+  first 256 subnets with the total. Counts up to 2^128 are exact.
+- **Number converter**: new IPv6 field, with the free width (128 bits), in both directions.
+- **How it works**: every tool except the home screen has a panel at the bottom with key concepts
+  and practical tips. It is open by default; a click on its heading closes it and the choice is
+  remembered per tool. In Subnet the cards follow the IPv4 | IPv6 selector.
+- **IPv6 in the network tools**: TCP ports, TLS certificates, HTTP headers, SMTP, NTP, SNMP, DNS,
+  Whois and Blacklist have an Auto | IPv4 | IPv6 selector in the heading (remembered per tool) and
+  accept IPv6 addresses, also in brackets (`[2001:db8::1]`, `https://[2001:db8::1]:8443/`). A single
+  resolver serves them all: Auto uses the IPv4 address of a name if there is one, otherwise the
+  IPv6 one; IPv4 and IPv6 use only that family and say clearly when the name has no address of it.
+  - Reverse DNS for IPv6 addresses through the `ip6.arpa` zone (also in the SMTP checks, which
+    compare the PTR with the addresses of the same family).
+  - Blacklist: IPv6 addresses are queried with the 32 reversed nibbles (RFC 5782); for lists that
+    do not document IPv6 a "clean" result says so.
+  - HTTP headers: with IPv4 or IPv6 every request of the chain, redirects included, uses only that
+    family.
+  - DNS: the selector chooses how the servers are reached, the system ones included.
+  - SMTP: EHLO accepts the IPv6 literal `[IPv6:2001:db8::25]`.
+  - The "How it works" panels of these tools have an IPv6 card and tip.
+- **Ping and traceroute over IPv6**: both tools have the same Auto | IPv4 | IPv6 selector and send
+  ICMPv6 echo requests (`Icmp6SendEcho2`) to IPv6 hosts; hop names come from `ip6.arpa`. The output
+  has no TTL for IPv6 (Windows does not return it) and reports "Packet too big". "Find MTU" stays
+  IPv4 only (IPv6 routers never fragment) and says so when IPv6 is chosen.
+- **Local network, Neighbours**: new **This PC** tab with the addresses of every adapter of this
+  PC (`GetUnicastIpAddressTable`): IPv4 and IPv6 with network, type (GUA, ULA, link-local),
+  origin (manual, DHCP, DHCPv6, SLAAC), state (in use, deprecated, being verified, duplicate) and
+  lifetime. A check says whether the PC has a global IPv6 address, warns when an IPv6 router is
+  present but the PC has no global address, and flags duplicate addresses. IPv6 addresses in the
+  device list have a GUA/ULA/LL chip. The tab is also in the copied text.
+
 ## 2.7.0 — 3 Dec 2026 — About dialog with manual update check
 - **About**: new ⓘ button in the top bar, next to Home. It opens a dialog with version and
   architecture, Tauri and WebView2 versions, the Windows version (read from the registry), licence

@@ -13,11 +13,14 @@ cloud service: nothing leaves the PC except the network requests you start.
 
 | Area | Tools |
 |---|---|
-| Diagnostics | Ping (live, with host names, data size, "Do not fragment" and path MTU discovery) and traceroute, subnet scan, **Local network** (inventory up to /21: name, vendor, SNMP model, device type, services; **Neighbours** tab with the ARP/NDP tables of the PC, **Bonjour** browser and **UPnP** scan), Wi-Fi (nearby networks, channels, signal monitor), DNS (comparison between servers and full domain analysis: delegation, SOA, DNSSEC), TCP ports |
+| Diagnostics | Ping (live, with host names, data size, "Do not fragment" and path MTU discovery) and traceroute, both also over IPv6, subnet scan, **Local network** (inventory up to /21: name, vendor, SNMP model, device type, services; **Neighbours** tab with the ARP/NDP tables and the IPv4/IPv6 addresses of the PC, **Bonjour** browser and **UPnP** scan), Wi-Fi (nearby networks, channels, signal monitor), DNS (comparison between servers and full domain analysis: delegation, SOA, DNSSEC), TCP ports |
 | Information | Whois and location, blacklist (DNSBL), public IP |
-| Analysis | Subnet calculator (prefix or mask, subdivision table), HTTP security headers, **TLS certificates** (chain, revocation info, accepted versions and ciphers, STARTTLS), **email** (SPF evaluated with the lookup tree, DMARC, DKIM, MTA-STS, message header analysis) |
+| Analysis | Subnet calculator for IPv4 and IPv6 (prefix or mask, subdivision table, `ip6.arpa` zones), HTTP security headers, **TLS certificates** (chain, revocation info, accepted versions and ciphers, STARTTLS), **email** (SPF evaluated with the lookup tree, DMARC, DKIM, MTA-STS, message header analysis) |
 | Protocols | SMTP server test, **SNMP** v1/v2c/v3 (read-only: device, interfaces, LLDP, MAC/ARP tables, resources, printers, live counters), NTP, Wake-on-LAN |
-| Utilities | Password generator, number converter, UUID generator (all local) |
+| Utilities | Password generator, number converter (also IPv4 and IPv6), UUID generator (all local) |
+
+The network tools that take a host name (Ping, Traceroute, TCP ports, TLS, HTTP headers, SMTP, NTP,
+SNMP, DNS, Whois, Blacklist) have an Auto | IPv4 | IPv6 selector and accept IPv6 addresses.
 
 The tools that give a verdict show a list of checks sorted by severity, and where it makes sense
 every result can be copied or exported as CSV.
@@ -107,13 +110,14 @@ nettoolbox-desktop/
 │       ├── icmp/      ICMP echo and ARP: windows_impl.rs (IP Helper API) and unix_impl.rs (development only)
 │       ├── tcp.rs     probe TCP connections: open, refused, no answer
 │       ├── selftest.rs  scan engine self-test on the PC (tests to run by hand)
-│       ├── net.rs     host validation, name resolution, reverse DNS
+│       ├── net.rs     host validation, name resolution (Auto/IPv4/IPv6), reverse DNS
 │       ├── netbios.rs NetBIOS name (UDP 137) when the PTR is missing
 │       ├── dns.rs     direct DNS queries (UDP, TCP if truncated) and system DNS
 │       ├── blacklist.rs  DNSBL check
 │       ├── ports.rs   TCP ports with banners
 │       ├── whois.rs   whois with IANA → registry referrals
 │       ├── subnet.rs  subnet calculator
+│       ├── subnet6.rs IPv6 subnet calculator
 │       ├── myip.rs    public IP and information about an IP (ipinfo.io)
 │       ├── about.rs   About dialog: Windows version, manual update check (GitHub API)
 │       ├── http.rs    HTTP headers: redirect chain and security analysis
@@ -362,7 +366,8 @@ missing, the installer downloads it.
   Windows neighbour table (`GetIpNetTable2` with `AF_UNSPEC`: ARP and NDP), merged by MAC
   into `Device` (IPv4 and IPv6, vendor from `oui.txt`, state, gateway and IPv6 routers); IPv6
   routers and prefixes come from the advertised routes (`GetIpForwardTable2`, Router
-  Advertisement origin) and adapter names from `GetIfEntry2`. Merging, checks, comparison with
+  Advertisement origin) and adapter names from `GetIfEntry2`; the PC's own addresses (This PC
+  tab, `own.rs`) come from `GetUnicastIpAddressTable`. Merging, checks, comparison with
   the previous reading and CSV are pure functions on a raw reading (`Raw`), tested with fake
   readings; the shell keeps the last reading for the comparison. If `GetIpNetTable2` does not
   answer it falls back to the IPv4 ARP table alone (`source` = `ripiego-ipv4`). With the

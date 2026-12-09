@@ -52,6 +52,9 @@ pub struct SnmpReq {
     /// UDP port of the agent (default 161).
     #[serde(default, deserialize_with = "crate::util::opt_u32")]
     pub port: Option<u32>,
+    /// Auto | IPv4 | IPv6 for the agent's name.
+    #[serde(default, deserialize_with = "crate::net::family")]
+    pub family: net::Family,
 }
 
 /// Written by hand: community and passwords never appear, only whether they are set.
@@ -71,6 +74,7 @@ impl std::fmt::Debug for SnmpReq {
             .field("priv_proto", &self.priv_proto)
             .field("priv_pass", &hidden(&self.priv_pass))
             .field("port", &self.port)
+            .field("family", &self.family)
             .finish()
     }
 }
@@ -378,7 +382,7 @@ pub(crate) fn timeout_msg(host: &str, v3: bool) -> String {
 pub(crate) struct Conn {
     pub s: Session,
     pub host: String,
-    pub ip: std::net::Ipv4Addr,
+    pub ip: IpAddr,
     pub v3: bool,
     pub checks: Vec<Check>,
 }
@@ -404,8 +408,8 @@ pub(crate) async fn connect(req: &SnmpReq) -> Result<Conn> {
     let sec = security(req)?;
     let v3 = matches!(sec, Security::V3(_));
     let checks = security_checks(&sec);
-    let ip = net::resolve_v4(&host).await?;
-    let s = Session::new(SocketAddr::new(IpAddr::V4(ip), port), sec).await?;
+    let ip = net::resolve(&host, req.family).await?;
+    let s = Session::new(SocketAddr::new(ip, port), sec).await?;
     Ok(Conn {
         s,
         host,

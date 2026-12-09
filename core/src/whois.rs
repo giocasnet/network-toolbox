@@ -3,7 +3,7 @@
 
 use crate::{net, tf, Result};
 use serde::{Deserialize, Serialize};
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -13,6 +13,9 @@ const MAX_BYTES: usize = 256 * 1024;
 #[derive(Debug, Deserialize)]
 pub struct WhoisReq {
     pub host: String,
+    /// Auto | IPv4 | IPv6 for the address to locate when a name is given.
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 #[derive(Debug, Serialize)]
@@ -108,11 +111,11 @@ pub fn registrable(host: &str) -> String {
 }
 
 /// Location of a public IP, in the format the interface expects.
-async fn geo(host: &str) -> serde_json::Value {
-    let Ok(ip) = net::resolve_v4(host).await else {
+async fn geo(host: &str, fam: net::Family) -> serde_json::Value {
+    let Ok(ip) = net::resolve(host, fam).await else {
         return serde_json::json!({});
     };
-    if ip.is_private() || ip.is_loopback() || ip.is_link_local() {
+    if crate::http::is_internal(ip) {
         return serde_json::json!({"status": "private", "query": ip.to_string()});
     }
     match crate::myip::ip_info(ip).await {
@@ -131,10 +134,11 @@ async fn geo(host: &str) -> serde_json::Value {
 pub async fn run(req: WhoisReq) -> Result<WhoisResponse> {
     let input = net::clean_host(&req.host)?;
     let host = registrable(&input);
-    let ip: Option<Ipv4Addr> = host.parse().ok();
+    let ip: Option<IpAddr> = host.parse().ok();
+    let fam = req.family;
     let geo_job = tokio::spawn({
         let input = input.clone();
-        async move { geo(&input).await }
+        async move { geo(&input, fam).await }
     });
 
     let mut server = "whois.iana.org".to_string();

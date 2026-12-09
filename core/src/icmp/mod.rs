@@ -4,12 +4,13 @@
 //!   (`IcmpSendEcho`, one thread per probe) for ping, traceroute and the home
 //!   screen; `echo_scan` (`IcmpSendEcho2Ex` on a dedicated thread) and `ArpTable`
 //!   (neighbour table, `GetIpNetTable2`) for the scans, with `echo` and
-//!   `SendARP` as a fallback.
+//!   `SendARP` as a fallback. IPv6 (ping and traceroute): `echo_ip` with
+//!   `Icmp6SendEcho2`, synchronous, one thread per probe like `echo`.
 //! - Linux: system `ping` command and `/proc/net/arp` table. Only for
 //!   development and tests: the app targets Windows.
 
 use std::collections::HashMap;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -60,7 +61,7 @@ impl EchoOpts {
 pub struct Echo {
     pub status: Status,
     /// Who replied: the destination or the intermediate router.
-    pub from: Option<Ipv4Addr>,
+    pub from: Option<IpAddr>,
     pub rtt_ms: f64,
     pub ttl: Option<u8>,
 }
@@ -99,6 +100,23 @@ pub async fn echo(dest: Ipv4Addr, ttl: u8, timeout_ms: u32) -> Echo {
 /// Like `echo`, with payload size and the "Do not fragment" bit.
 pub async fn echo_with(dest: Ipv4Addr, opts: EchoOpts, timeout_ms: u32) -> Echo {
     tokio::task::spawn_blocking(move || backend::echo_blocking(dest, opts, timeout_ms))
+        .await
+        .unwrap_or_else(|_| Echo::timeout())
+}
+
+/// Echo to an IPv4 or IPv6 address (ping and traceroute). For IPv6 the TTL is the hop
+/// limit, `dont_fragment` is ignored (IPv6 routers never fragment) and the reply
+/// carries no hop limit (`ttl` is `None`).
+pub async fn echo_ip(dest: IpAddr, opts: EchoOpts, timeout_ms: u32) -> Echo {
+    match dest {
+        IpAddr::V4(v4) => echo_with(v4, opts, timeout_ms).await,
+        IpAddr::V6(v6) => echo6(v6, opts, timeout_ms).await,
+    }
+}
+
+/// ICMPv6 echo request.
+pub async fn echo6(dest: Ipv6Addr, opts: EchoOpts, timeout_ms: u32) -> Echo {
+    tokio::task::spawn_blocking(move || backend::echo6_blocking(dest, opts, timeout_ms))
         .await
         .unwrap_or_else(|_| Echo::timeout())
 }

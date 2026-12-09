@@ -63,6 +63,9 @@ pub struct SmtpReq {
     pub subject: String,
     #[serde(default)]
     pub body: String,
+    /// Auto | IPv4 | IPv6 for the server name.
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -104,6 +107,7 @@ enum Security {
 struct Plan {
     host: String,
     port: u16,
+    family: net::Family,
     security: Security,
     ehlo: String,
     relay: bool,
@@ -204,12 +208,16 @@ fn plan(req: SmtpReq) -> Result<Plan> {
         e if valid_domain(e) => e.to_string(),
         e => {
             let lit = e.strip_prefix('[').and_then(|x| x.strip_suffix(']'));
-            match lit.and_then(|x| x.parse::<Ipv4Addr>().ok()) {
-                Some(_) => e.to_string(),
-                None => {
+            let ok = lit.is_some_and(|x| match x.strip_prefix("IPv6:") {
+                Some(v6) => v6.parse::<std::net::Ipv6Addr>().is_ok(),
+                None => x.parse::<Ipv4Addr>().is_ok(),
+            });
+            match ok {
+                true => e.to_string(),
+                false => {
                     return Err(tf!(
-                        "Nome EHLO non valido: {e} (usa un nome DNS o [indirizzo IP])",
-                        "Invalid EHLO name: {e} (use a DNS name or [IP address])"
+                        "Nome EHLO non valido: {e} (usa un nome DNS, [indirizzo IPv4] o [IPv6:indirizzo])",
+                        "Invalid EHLO name: {e} (use a DNS name, [IPv4 address] or [IPv6:address])"
                     ))
                 }
             }
@@ -327,6 +335,7 @@ fn plan(req: SmtpReq) -> Result<Plan> {
     Ok(Plan {
         host,
         port,
+        family: req.family,
         security,
         ehlo,
         relay: req.relay,
@@ -400,7 +409,12 @@ fn rfc5322_date(secs: i64) -> String {
 
 /// Headers and body (base64, 76-column lines) with CRLF terminators, without the final "."
 fn build_message(m: &Mail, ehlo: &str, secs: i64, id: &str) -> (Vec<String>, String) {
-    let domain = ehlo.trim_start_matches('[').trim_end_matches(']');
+    // an IPv6 literal keeps its brackets: "IPv6:..." alone is not a valid Message-ID domain
+    let domain = if ehlo.starts_with("[IPv6:") {
+        ehlo
+    } else {
+        ehlo.trim_start_matches('[').trim_end_matches(']')
+    };
     let body = if m.body.trim().is_empty() {
         tf!(
             "Messaggio di prova inviato da Network Toolbox ({ehlo}) il {}.\r\n",
@@ -453,11 +467,25 @@ fn dot_stuff(data: &str) -> String {
 // ───────────────────────── DNS ─────────────────────────
 
 /// The name looks automatically assigned by the provider (IP in the name, "dsl", "dyn"...).
-fn generic_name(name: &str, ip: Ipv4Addr) -> bool {
+fn generic_name(name: &str, ip: IpAddr) -> bool {
     let n = name.to_lowercase();
-    let o = ip.octets();
-    let fw = [o[0], o[1], o[2], o[3]].map(|x| x.to_string());
-    let rv = [o[3], o[2], o[1], o[0]].map(|x| x.to_string());
+    let (fw, rv): (Vec<String>, Vec<String>) = match ip {
+        IpAddr::V4(v) => {
+            let o = v.octets();
+            (
+                o.iter().map(|x| x.to_string()).collect(),
+                o.iter().rev().map(|x| x.to_string()).collect(),
+            )
+        }
+        // IPv6: the last four groups (the interface part), with and without leading zeros
+        IpAddr::V6(v) => {
+            let g = &v.segments()[4..];
+            (
+                g.iter().map(|x| format!("{x:x}")).collect(),
+                g.iter().map(|x| format!("{x:04x}")).collect(),
+            )
+        }
+    };
     for parts in [&fw, &rv] {
         for sep in [".", "-", "_"] {
             if n.contains(&parts.join(sep)) {
@@ -486,7 +514,8 @@ fn generic_name(name: &str, ip: Ipv4Addr) -> bool {
     })
 }
 
-async fn forward_v4(name: &str) -> Vec<Ipv4Addr> {
+/// Addresses of `name` of the same family as `like` (forward-confirmed reverse DNS).
+async fn forward(name: &str, like: IpAddr) -> Vec<IpAddr> {
     let h = name.to_string();
     let job = tokio::task::spawn_blocking(move || {
         (h.as_str(), 0)
@@ -496,10 +525,8 @@ async fn forward_v4(name: &str) -> Vec<Ipv4Addr> {
     match tokio::time::timeout(Duration::from_secs(4), job).await {
         Ok(Ok(Ok(a))) => a
             .into_iter()
-            .filter_map(|s| match s.ip() {
-                IpAddr::V4(v) => Some(v),
-                _ => None,
-            })
+            .map(|s| s.ip())
+            .filter(|ip| ip.is_ipv4() == like.is_ipv4())
             .collect(),
         _ => vec![],
     }
@@ -507,22 +534,22 @@ async fn forward_v4(name: &str) -> Vec<Ipv4Addr> {
 
 struct DnsInfo {
     ptr: String,
-    forward: Vec<Ipv4Addr>,
+    forward: Vec<IpAddr>,
 }
 
-async fn dns_info(ip: Ipv4Addr) -> DnsInfo {
-    let ptr = net::rdns(IpAddr::V4(ip), Duration::from_secs(3)).await;
+async fn dns_info(ip: IpAddr) -> DnsInfo {
+    let ptr = net::rdns(ip, Duration::from_secs(3)).await;
     let forward = if ptr.is_empty() {
         vec![]
     } else {
-        forward_v4(&ptr).await
+        forward(&ptr, ip).await
     };
     DnsInfo { ptr, forward }
 }
 
-fn dns_checks(ip: Ipv4Addr, d: &DnsInfo, banner_name: &str) -> Vec<Check> {
+fn dns_checks(ip: IpAddr, d: &DnsInfo, banner_name: &str) -> Vec<Check> {
     let mut v = Vec::new();
-    let private = ip.is_private() || ip.is_loopback() || ip.is_link_local();
+    let private = crate::http::is_internal(ip);
     if d.ptr.is_empty() {
         v.push(check(
             "Reverse DNS",
@@ -564,7 +591,11 @@ fn dns_checks(ip: Ipv4Addr, d: &DnsInfo, banner_name: &str) -> Vec<Check> {
                 "{ip} → {}, but the name resolves to {}",
                 d.ptr,
                 if d.forward.is_empty() {
-                    t!("nessun indirizzo IPv4", "no IPv4 address").to_string()
+                    if ip.is_ipv4() {
+                        t!("nessun indirizzo IPv4", "no IPv4 address").to_string()
+                    } else {
+                        t!("nessun indirizzo IPv6", "no IPv6 address").to_string()
+                    }
                 } else {
                     d.forward
                         .iter()
@@ -1419,8 +1450,8 @@ async fn run_with<F: FnMut(Event) + Send>(
     verifier: Option<Arc<dyn ServerCertVerifier>>,
 ) -> Result<SmtpResult> {
     let p = plan(req)?;
-    let ip = net::resolve_v4(&p.host).await?;
-    let addr = SocketAddr::new(IpAddr::V4(ip), p.port);
+    let ip = net::resolve(&p.host, p.family).await?;
+    let addr = SocketAddr::new(ip, p.port);
     let dns = tokio::spawn(dns_info(ip));
 
     let mut s = Session {
@@ -1430,10 +1461,9 @@ async fn run_with<F: FnMut(Event) + Send>(
         mark: Instant::now(),
     };
     s.log(tf!(
-        "Connessione a {}:{} ({})",
-        "Connecting to {}:{} ({})",
-        ip,
-        p.port,
+        "Connessione a {} ({})",
+        "Connecting to {} ({})",
+        net::addr_text(ip, p.port),
         p.host
     ));
     let t0 = Instant::now();
@@ -1774,6 +1804,12 @@ mod tests {
         r.ehlo = Some("[192.0.2.10]".into());
         assert!(plan(r).is_ok());
         let mut r = req(25);
+        r.ehlo = Some("[IPv6:2001:db8::10]".into());
+        assert!(plan(r).is_ok());
+        let mut r = req(25);
+        r.ehlo = Some("[2001:db8::10]".into());
+        assert!(plan(r).is_err());
+        let mut r = req(25);
         r.auth = true;
         r.user = "u".into();
         assert!(plan(r).err().unwrap().contains("password"));
@@ -1816,13 +1852,17 @@ mod tests {
 
     #[test]
     fn nomi_generici() {
-        let ip = Ipv4Addr::new(203, 0, 113, 130);
+        let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 130));
         assert!(generic_name("host130.113.0.203.isp.example", ip));
         assert!(generic_name("203-0-113-130.static.provider.it", ip));
         assert!(generic_name("dsl12.provider.it", ip));
         assert!(generic_name("dynamic.provider.it", ip));
         assert!(!generic_name("mail.example.com", ip));
         assert!(!generic_name("mail01.corp.example", ip));
+        let v6: IpAddr = "2001:db8:1:2::a1b2:c3".parse().unwrap();
+        assert!(generic_name("0-0-a1b2-c3.pool.example", v6));
+        assert!(generic_name("host-0000-0000-a1b2-00c3.example", v6));
+        assert!(!generic_name("mail.example.com", v6));
     }
 
     #[tokio::test]
@@ -2059,7 +2099,7 @@ mod tests {
             ptr: String::new(),
             forward: vec![],
         };
-        let c = dns_checks(Ipv4Addr::new(192, 0, 2, 1), &d, "");
+        let c = dns_checks(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1)), &d, "");
         assert!(c[0].detail.starts_with("No PTR record"), "{}", c[0].detail);
         assert!(!c[0].detail.contains("Nessun"));
         let m = Mail {

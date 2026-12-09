@@ -21,6 +21,9 @@ const UPGRADE_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Debug, Deserialize)]
 pub struct HeadersReq {
     pub url: String,
+    /// Auto | IPv4 | IPv6 for the connections (redirects included).
+    #[serde(default, deserialize_with = "crate::net::family")]
+    pub family: crate::net::Family,
 }
 
 #[derive(Debug, Serialize)]
@@ -95,8 +98,23 @@ pub struct Hop {
 }
 
 /// HTTP client: redirects followed by hand; `verify` = certificates verified (system store).
+#[cfg(test)]
 fn client(verify: bool) -> Result<reqwest::Client> {
+    client_for(verify, crate::net::Family::Auto)
+}
+
+/// As `client`, limited to one address family: binding to the unspecified address of a
+/// family makes the connector use only the addresses of that family.
+fn client_for(verify: bool, fam: crate::net::Family) -> Result<reqwest::Client> {
+    use crate::net::Family;
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    let local = match fam {
+        Family::Auto => None,
+        Family::V4 => Some(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
+        Family::V6 => Some(IpAddr::V6(Ipv6Addr::UNSPECIFIED)),
+    };
     reqwest::Client::builder()
+        .local_address(local)
         .redirect(reqwest::redirect::Policy::none())
         .danger_accept_invalid_certs(!verify)
         .timeout(Duration::from_secs(10))
@@ -590,8 +608,14 @@ fn analyze_chain(c: Chain, upgrade: Option<Check>) -> HeadersResult {
 
 pub async fn run(req: HeadersReq) -> Result<HeadersResult> {
     let url = normalize_url(&req.url)?;
-    let verified = client(true)?;
-    let unverified = client(false)?;
+    if req.family != crate::net::Family::Auto {
+        // clear message if the host has no address of the chosen family
+        if let Some(h) = url.host_str() {
+            crate::net::resolve(h, req.family).await?;
+        }
+    }
+    let verified = client_for(true, req.family)?;
+    let unverified = client_for(false, req.family)?;
     // With an https:// address on the standard port, http://host/ is also tried, together
     // with the chain (a single request, without following the redirect).
     let plain = upgrade_url(&url);
@@ -691,6 +715,7 @@ mod tests {
         })
         .await;
         let r = run(HeadersReq {
+            family: Default::default(),
             url: format!("http://127.0.0.1:{port}/"),
         })
         .await
@@ -745,6 +770,7 @@ mod tests {
         })
         .await;
         let r = run(HeadersReq {
+            family: Default::default(),
             url: format!("http://127.0.0.1:{port}/"),
         })
         .await
@@ -754,6 +780,7 @@ mod tests {
         assert!(r.cookies.is_empty() && r.cdn.is_empty());
 
         let r = run(HeadersReq {
+            family: Default::default(),
             url: format!("http://127.0.0.1:{port}/ro"),
         })
         .await
@@ -810,6 +837,7 @@ mod tests {
     async fn certificato_non_valido_segnalato() {
         let port = serve_tls("HTTP/1.1 200 OK\r\nStrict-Transport-Security: max-age=31536000\r\nX-Content-Type-Options: nosniff\r\nSet-Cookie: sid=SEGRETO; Path=/; HttpOnly\r\nContent-Length: 0\r\n\r\n").await;
         let r = run(HeadersReq {
+            family: Default::default(),
             url: format!("https://localhost:{port}/"),
         })
         .await
@@ -921,6 +949,7 @@ mod tests {
     async fn redirect_non_seguiti() {
         let port = serve_tls("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/interno\r\nContent-Length: 0\r\n\r\n").await;
         let r = run(HeadersReq {
+            family: Default::default(),
             url: format!("https://localhost:{port}/"),
         })
         .await

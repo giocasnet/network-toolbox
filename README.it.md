@@ -13,11 +13,14 @@ servizi cloud: dal PC esce solo il traffico di rete che avvii tu.
 
 | Area | Strumenti |
 |---|---|
-| Diagnostica | Ping e traceroute (in diretta, con i nomi), scansione subnet, **Rete locale** (inventario fino a /21: nome, produttore, modello SNMP, tipo di dispositivo, servizi; scheda **Vicini** con le tabelle ARP/NDP del PC), Wi-Fi (reti vicine, canali, monitor del segnale), DNS (confronto tra server e analisi completa del dominio: delega, SOA, DNSSEC), porte TCP |
+| Diagnostica | Ping e traceroute (in diretta, con i nomi, anche su IPv6), scansione subnet, **Rete locale** (inventario fino a /21: nome, produttore, modello SNMP, tipo di dispositivo, servizi; scheda **Vicini** con le tabelle ARP/NDP e gli indirizzi IPv4/IPv6 del PC), Wi-Fi (reti vicine, canali, monitor del segnale), DNS (confronto tra server e analisi completa del dominio: delega, SOA, DNSSEC), porte TCP |
 | Informazioni | Whois e posizione, blacklist (DNSBL), IP pubblico |
-| Analisi | Calcolo subnet (prefisso o maschera, tabella delle sottoreti), header HTTP di sicurezza, **certificati TLS** (catena, revoca, versioni e cipher accettate, STARTTLS), **email** (SPF valutato con l'albero dei lookup, DMARC, DKIM, MTA-STS, analisi degli header) |
+| Analisi | Calcolo subnet IPv4 e IPv6 (prefisso o maschera, tabella delle sottoreti, zone `ip6.arpa`), header HTTP di sicurezza, **certificati TLS** (catena, revoca, versioni e cipher accettate, STARTTLS), **email** (SPF valutato con l'albero dei lookup, DMARC, DKIM, MTA-STS, analisi degli header) |
 | Protocolli | Test del server SMTP, **SNMP** v1/v2c/v3 (sola lettura: apparato, interfacce, LLDP, tabelle MAC/ARP, risorse, stampanti, contatori dal vivo), NTP, Wake-on-LAN |
-| Utilità | Generatore di password, convertitore numerico, generatore di UUID (tutti locali) |
+| Utilità | Generatore di password, convertitore numerico (anche IPv4 e IPv6), generatore di UUID (tutti locali) |
+
+Gli strumenti di rete che ricevono un nome host (Ping, Traceroute, Porte TCP, TLS, Header HTTP, SMTP,
+NTP, SNMP, DNS, Whois, Blacklist) hanno un selettore Auto | IPv4 | IPv6 e accettano indirizzi IPv6.
 
 Gli strumenti che danno un verdetto mostrano un elenco di controlli in ordine di gravità, e dove ha
 senso ogni risultato si può copiare o esportare in CSV.
@@ -110,13 +113,14 @@ nettoolbox-desktop/
 │       ├── icmp/      echo ICMP e ARP: windows_impl.rs (IP Helper API) e unix_impl.rs (solo sviluppo)
 │       ├── tcp.rs     connessioni TCP di sonda: aperta, rifiutata, nessuna risposta
 │       ├── selftest.rs  collaudo del motore delle scansioni sul PC (test da lanciare a mano)
-│       ├── net.rs     validazione host, risoluzione nomi, reverse DNS
+│       ├── net.rs     validazione host, risoluzione nomi (Auto/IPv4/IPv6), reverse DNS
 │       ├── netbios.rs nome NetBIOS (UDP 137) quando manca il PTR
 │       ├── dns.rs     query DNS dirette (UDP, TCP se troncato) e DNS di sistema
 │       ├── blacklist.rs  controllo DNSBL
 │       ├── ports.rs   porte TCP con banner
 │       ├── whois.rs   whois con rimandi IANA → registro
 │       ├── subnet.rs  calcolo subnet
+│       ├── subnet6.rs calcolo subnet IPv6
 │       ├── myip.rs    IP pubblico e informazioni su un IP (ipinfo.io)
 │       ├── about.rs   finestra Informazioni: versione di Windows, verifica aggiornamenti manuale (API GitHub)
 │       ├── http.rs    header HTTP: catena dei redirect e analisi di sicurezza
@@ -363,7 +367,8 @@ l'installer lo scarica.
   tabella dei vicini di Windows (`GetIpNetTable2` con `AF_UNSPEC`: ARP e NDP), unita per MAC
   in `Device` (IPv4 e IPv6, produttore da `oui.txt`, stato, gateway e router IPv6); i router
   IPv6 e i prefissi vengono dalle route annunciate (`GetIpForwardTable2`, origine Router
-  Advertisement) e i nomi delle schede da `GetIfEntry2`. Unione, controlli, confronto con la
+  Advertisement) e i nomi delle schede da `GetIfEntry2`; gli indirizzi del PC (scheda Questo PC,
+  `own.rs`) vengono da `GetUnicastIpAddressTable`. Unione, controlli, confronto con la
   lettura precedente e CSV sono funzioni pure su una lettura grezza (`Raw`), provate con
   letture finte; il guscio tiene l'ultima lettura per il confronto. Se `GetIpNetTable2` non
   risponde si ripiega sulla sola tabella ARP IPv4 (`source` = `ripiego-ipv4`). Con la

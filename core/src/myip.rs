@@ -8,7 +8,7 @@ pub async fn run() -> Result<serde_json::Value> {
 }
 
 /// Country, region, city and provider of a public IP.
-pub async fn ip_info(ip: std::net::Ipv4Addr) -> Result<serde_json::Value> {
+pub async fn ip_info(ip: std::net::IpAddr) -> Result<serde_json::Value> {
     get(&format!("https://ipinfo.io/{ip}/json")).await
 }
 

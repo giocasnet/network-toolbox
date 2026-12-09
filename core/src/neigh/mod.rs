@@ -23,6 +23,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod own;
+pub use own::{build_own, own_checks, OwnAddr, OwnIface, OwnOrigin, OwnState, RawOwn};
+
 #[cfg(any(windows, ntb_check_windows))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod windows_impl;
@@ -79,6 +82,10 @@ pub struct Raw {
     pub routes6: Vec<RawRoute6>,
     /// Adapter index → name.
     pub ifaces: HashMap<u32, String>,
+    /// Addresses of this PC (all adapters).
+    pub own: Vec<RawOwn>,
+    /// Adapter index → MAC, for the adapters of `own`.
+    pub macs: HashMap<u32, [u8; 6]>,
     /// Reading path used: "ip-helper", "ripiego-ipv4", "linux-arp".
     pub source: &'static str,
     /// Things that could not be read (shown as information).
@@ -173,6 +180,8 @@ pub struct NeighResult {
     pub checks: Vec<Check>,
     pub probe: Option<ProbeInfo>,
     pub csv: String,
+    /// Addresses of this PC by adapter.
+    pub own: Vec<OwnIface>,
 }
 
 // ───────────────────────── construction ─────────────────────────
@@ -428,8 +437,10 @@ pub fn build(raw: &Raw, gateway: Option<Ipv4Addr>, oui: Option<&OuiDb>, at: u64)
         checks: vec![],
         probe: None,
         csv: String::new(),
+        own: build_own(&raw.own, &raw.ifaces, &raw.macs),
     };
     res.checks = static_checks(&res, &raw.notes);
+    res.checks.extend(own_checks(&res.own, res.routers.len()));
     res.csv = csv(&res);
     res
 }
@@ -993,6 +1004,7 @@ mod tests {
             ifaces: HashMap::from([(4, "Ethernet".to_string())]),
             source: "ip-helper",
             notes: vec![],
+            ..Raw::default()
         }
     }
 

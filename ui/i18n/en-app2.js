@@ -448,5 +448,16 @@ Object.assign(window.NTB_EN = window.NTB_EN || {}, {
   'È disponibile la versione {v}, pubblicata il {d}.': 'Version {v} is available, published on {d}.',
   'È disponibile la versione {v}.': 'Version {v} is available.',
   'Apri la pagina della versione': 'Open the release page',
-  'Hai la versione più recente ({v}).': 'You have the latest version ({v}).'
+  'Hai la versione più recente ({v}).': 'You have the latest version ({v}).',
+  'globale': 'global',
+  'locale unica': 'unique local',
+  'in uso': 'in use',
+  'deprecato': 'deprecated',
+  'in verifica': 'being checked',
+  'duplicato': 'duplicate',
+  'Questo PC': 'This PC',
+  'Origine': 'Origin',
+  'temporaneo': 'temporary',
+  'preferito {t}': 'preferred {t}',
+  'Indirizzi di questo PC non disponibili.': 'Addresses of this PC not available.'
 });

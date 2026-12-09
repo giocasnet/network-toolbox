@@ -7,7 +7,7 @@ use crate::ping::{self, fmt_rtt, PingReq, Stop};
 use crate::{t, tf, Event, Result};
 use std::collections::HashMap;
 use std::future::Future;
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinHandle;
@@ -43,7 +43,7 @@ pub async fn run<F: FnMut(Event) + Send>(req: PingReq, stop: &Stop, mut emit: F)
     let max_hops = max_hops as u8;
     let hop_timeout = ping::timeout(&req)?;
     let resolve = req.resolve.unwrap_or(true);
-    let Some(ip) = stop.race(net::resolve_v4(&host)).await else {
+    let Some(ip) = stop.race(net::resolve(&host, req.family)).await else {
         emit(Event::Line(stopped_line().trim_start().into()));
         return Ok(true);
     };
@@ -68,10 +68,10 @@ pub async fn run<F: FnMut(Event) + Send>(req: PingReq, stop: &Stop, mut emit: F)
     Ok(stopped)
 }
 
-type Names = Arc<Mutex<HashMap<Ipv4Addr, String>>>;
+type Names = Arc<Mutex<HashMap<IpAddr, String>>>;
 
 /// "name (ip)" if resolution is on and there is a name, otherwise the IP.
-async fn who(addr: Ipv4Addr, resolve: bool, names: &Names) -> String {
+async fn who(addr: IpAddr, resolve: bool, names: &Names) -> String {
     if !resolve {
         return addr.to_string();
     }
@@ -94,14 +94,8 @@ async fn who(addr: Ipv4Addr, resolve: bool, names: &Names) -> String {
 }
 
 /// One hop: the echo with the given TTL and the name of whoever answered.
-async fn hop(
-    ip: Ipv4Addr,
-    ttl: u8,
-    timeout_ms: u32,
-    resolve: bool,
-    names: Names,
-) -> (Echo, String) {
-    let e = icmp::echo(ip, ttl, timeout_ms).await;
+async fn hop(ip: IpAddr, ttl: u8, timeout_ms: u32, resolve: bool, names: Names) -> (Echo, String) {
+    let e = icmp::echo_ip(ip, icmp::EchoOpts::new(ttl), timeout_ms).await;
     let label = match (e.status, e.from) {
         (Status::Reply | Status::TtlExpired | Status::Unreachable, Some(addr)) => {
             who(addr, resolve, &names).await
@@ -260,7 +254,7 @@ mod tests {
     fn echo(status: Status, from: Option<[u8; 4]>, rtt_ms: f64) -> Echo {
         Echo {
             status,
-            from: from.map(Ipv4Addr::from),
+            from: from.map(IpAddr::from),
             rtt_ms,
             ttl: None,
         }
@@ -284,7 +278,7 @@ mod tests {
                 (e, label)
             }
         };
-        let mut meta = MetaLookup::start("203.0.113.9", Ipv4Addr::new(203, 0, 113, 9));
+        let mut meta = MetaLookup::start("203.0.113.9", std::net::Ipv4Addr::new(203, 0, 113, 9));
         let mut lines = Vec::new();
         let stopped = hops(max_hops, probe, stop, &mut meta, &mut |e| {
             if let Event::Line(l) = e {

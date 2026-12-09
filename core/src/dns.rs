@@ -33,6 +33,9 @@ pub struct DnsReq {
     /// Servers to query; "" means the system resolver.
     #[serde(default)]
     pub servers: Vec<String>,
+    /// Auto | IPv4 | IPv6 for reaching the servers (names and system servers).
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -134,9 +137,8 @@ fn read_system_dns() -> Result<SystemDns> {
 /// the PC's DNS suffix ("srv01" → "srv01.corp.example").
 pub fn query_name(host: &str, rtype: &str, suffix: Option<&str>) -> String {
     if rtype == "PTR" {
-        if let Ok(IpAddr::V4(ip)) = host.parse::<IpAddr>() {
-            let o = ip.octets();
-            return format!("{}.{}.{}.{}.in-addr.arpa", o[3], o[2], o[1], o[0]);
+        if let Ok(ip) = host.parse::<IpAddr>() {
+            return ptr_name(ip);
         }
     }
     match suffix {
@@ -461,10 +463,10 @@ async fn one(name: &str, rtype: RecordType, label: String, servers: Vec<SocketAd
 }
 
 /// Address of a server given by the user: IP or name, port 53.
-async fn server_addr(s: &str) -> Result<SocketAddr> {
+async fn server_addr(s: &str, fam: net::Family) -> Result<SocketAddr> {
     let host = net::clean_host(s)?;
-    let ip = net::resolve_v4(&host).await?;
-    Ok(SocketAddr::new(IpAddr::V4(ip), 53))
+    let ip = net::resolve(&host, fam).await?;
+    Ok(SocketAddr::new(ip, 53))
 }
 
 pub async fn run(req: DnsReq) -> Result<DnsResponse> {
@@ -509,11 +511,30 @@ pub async fn run(req: DnsReq) -> Result<DnsResponse> {
                     "System DNS configuration cannot be read"
                 )
             })?;
-            (system_label().to_string(), sys.servers.clone())
+            let addrs: Vec<SocketAddr> = sys
+                .servers
+                .iter()
+                .copied()
+                .filter(|a| req.family.accepts(a.ip()))
+                .collect();
+            if addrs.is_empty() {
+                return Err(match req.family {
+                    net::Family::V6 => t!(
+                        "Il DNS di sistema non ha server IPv6: scegli Auto o IPv4",
+                        "The system DNS has no IPv6 servers: choose Auto or IPv4"
+                    ),
+                    _ => t!(
+                        "Il DNS di sistema non ha server IPv4: scegli Auto o IPv6",
+                        "The system DNS has no IPv4 servers: choose Auto or IPv6"
+                    ),
+                }
+                .into());
+            }
+            (system_label().to_string(), addrs)
         } else {
             (
                 s.clone(),
-                vec![server_addr(&s)
+                vec![server_addr(&s, req.family)
                     .await
                     .map_err(|e| format!("Server {s}: {e}"))?],
             )
@@ -588,13 +609,28 @@ pub async fn mx(name: &str, servers: &[SocketAddr]) -> std::result::Result<Vec<S
     Ok(v.into_iter().map(|(p, h)| format!("{p} {h}")).collect())
 }
 
-/// PTR record of an IPv4 through the PC's DNS. Empty if there is none.
-pub async fn ptr(ip: Ipv4Addr) -> String {
+/// Reverse name of an address: `in-addr.arpa` for IPv4, `ip6.arpa` (32 nibbles) for IPv6.
+pub fn ptr_name(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            format!("{}.{}.{}.{}.in-addr.arpa", o[3], o[2], o[1], o[0])
+        }
+        IpAddr::V6(v6) => {
+            let hex = format!("{:032x}", u128::from(v6));
+            let mut s: String = hex.chars().rev().flat_map(|c| [c, '.']).collect();
+            s.push_str("ip6.arpa");
+            s
+        }
+    }
+}
+
+/// PTR record of an address through the PC's DNS. Empty if there is none.
+pub async fn ptr(ip: IpAddr) -> String {
     let Ok(sys) = system_dns() else {
         return String::new();
     };
-    let o = ip.octets();
-    let name = format!("{}.{}.{}.{}.in-addr.arpa", o[3], o[2], o[1], o[0]);
+    let name = ptr_name(ip);
     match query_any(&name, RecordType::PTR, &sys.servers).await {
         Ok((msg, _, _)) => msg
             .answers
@@ -620,6 +656,10 @@ mod tests {
         assert_eq!(
             query_name("192.0.2.31", "PTR", None),
             "31.2.0.192.in-addr.arpa"
+        );
+        assert_eq!(
+            query_name("2001:db8::567:89ab", "PTR", None),
+            "b.a.9.8.7.6.5.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa"
         );
         assert_eq!(
             query_name("srv01", "A", Some("corp.example")),
@@ -893,6 +933,7 @@ mod tests {
     async fn errors_in_english() {
         let _g = crate::i18n::scoped(crate::i18n::Lang::En);
         let req = |t: &str| DnsReq {
+            family: Default::default(),
             host: "example.com".into(),
             rtype: Some(t.into()),
             servers: vec![],

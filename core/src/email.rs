@@ -200,7 +200,7 @@ impl Lookup for System {
     }
 
     async fn ptr(&self, ip: Ipv4Addr) -> String {
-        dns::ptr(ip).await
+        dns::ptr(IpAddr::V4(ip)).await
     }
 
     async fn policy(&self, url: &str) -> std::result::Result<String, String> {

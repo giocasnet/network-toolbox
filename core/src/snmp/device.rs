@@ -1428,6 +1428,19 @@ mod tests {
     use super::super::fake::{self, at, counter32, counter64, gauge, ip, text as t, ticks};
     use super::*;
 
+    #[test]
+    fn famiglia_con_flatten() {
+        // the family reaches SnmpReq also through the flattened requests (device and monitor)
+        let r: DeviceReq =
+            serde_json::from_str(r#"{"host":"sw01.example","family":"6","system":true}"#).unwrap();
+        assert_eq!(r.snmp.family, crate::net::Family::V6);
+        let r: super::super::monitor::MonitorReq =
+            serde_json::from_str(r#"{"host":"sw01.example","family":"4"}"#).unwrap();
+        assert_eq!(r.snmp.family, crate::net::Family::V4);
+        let r: DeviceReq = serde_json::from_str(r#"{"host":"sw01.example"}"#).unwrap();
+        assert_eq!(r.snmp.family, crate::net::Family::Auto);
+    }
+
     const ALL: Sections = Sections {
         system: true,
         interfaces: true,

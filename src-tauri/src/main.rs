@@ -214,6 +214,11 @@ fn subnet(req: ntb_core::subnet::SubnetReq) -> Result<ntb_core::subnet::SubnetRe
     ntb_core::subnet::run(req)
 }
 
+#[tauri::command]
+fn subnet6(req: ntb_core::subnet6::Subnet6Req) -> Result<ntb_core::subnet6::Subnet6Result, String> {
+    ntb_core::subnet6::run(req)
+}
+
 /// `req` is not used, but the UI always passes a `req` object.
 #[tauri::command]
 async fn myip(req: serde_json::Value) -> Result<serde_json::Value, String> {
@@ -672,6 +677,7 @@ fn main() {
             portscan_stop,
             whois,
             subnet,
+            subnet6,
             myip,
             headers,
             ssl,

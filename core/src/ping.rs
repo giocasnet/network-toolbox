@@ -7,7 +7,7 @@ use crate::{t, tf, util, Event, Result};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::future::Future;
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
@@ -35,8 +35,12 @@ pub struct PingReq {
     #[serde(default)]
     pub dont_fragment: Option<bool>,
     /// Ping: instead of the normal test, look for the path MTU (always with "Do not fragment").
+    /// IPv4 only.
     #[serde(default)]
     pub mtu: Option<bool>,
+    /// Auto | IPv4 | IPv6 for the host name (ping and traceroute).
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 /// Switch of a running ping or traceroute ("Stop" button).
@@ -131,22 +135,47 @@ pub async fn run<F: FnMut(Event) + Send>(req: PingReq, stop: &Stop, mut emit: F)
     let size = size(&req)?;
     let dont_fragment = req.dont_fragment.unwrap_or(false);
     let resolve = req.resolve.unwrap_or(true);
-    let Some(ip) = stop.race(net::resolve_v4(&host)).await else {
+    let mtu = req.mtu == Some(true);
+    // the path MTU search is IPv4 only: with Auto the name is resolved to IPv4
+    let fam = match (mtu, req.family) {
+        (true, net::Family::V6) => {
+            return Err(t!(
+                "Trova MTU funziona solo con IPv4: scegli Auto o IPv4",
+                "Find MTU only works with IPv4: choose Auto or IPv4"
+            )
+            .into())
+        }
+        (true, _) => net::Family::V4,
+        (false, f) => f,
+    };
+    let Some(ip) = stop.race(net::resolve(&host, fam)).await else {
         emit(Event::Line(stopped_early().into()));
         return Ok(true);
     };
     let ip = ip?;
-    if req.mtu == Some(true) {
-        return crate::mtu::run(&host, ip, timeout_ms, stop, &mut emit).await;
+    if mtu {
+        let IpAddr::V4(v4) = ip else {
+            unreachable!("resolved with Family::V4")
+        };
+        return crate::mtu::run(&host, v4, timeout_ms, stop, &mut emit).await;
     }
     // The target name is looked up while the first packet goes out: the test does not wait for it.
     let mut meta = MetaLookup::start(&host, ip);
 
-    let mut names: HashMap<Ipv4Addr, String> = HashMap::new();
+    let mut names: HashMap<IpAddr, String> = HashMap::new();
     let mut rtts = Vec::new();
     emit(Event::Line(format!(
         "PING {host} ({ip}) {size} bytes of data."
     )));
+    if dont_fragment && ip.is_ipv6() {
+        emit(Event::Line(
+            t!(
+                "(IPv6: i router non frammentano mai, \"Non frammentare\" non serve)",
+                "(IPv6: routers never fragment, \"Do not fragment\" is not needed)"
+            )
+            .into(),
+        ));
+    }
 
     // Packets with an outcome (reply, error or timeout): the one pending
     // at the time of the stop does not count.
@@ -155,7 +184,7 @@ pub async fn run<F: FnMut(Event) + Send>(req: PingReq, stop: &Stop, mut emit: F)
     for seq in 1..=count {
         let started = Instant::now();
         let Some(e) = stop
-            .race(icmp::echo_with(
+            .race(icmp::echo_ip(
                 ip,
                 icmp::EchoOpts {
                     ttl: 128,
@@ -188,16 +217,22 @@ pub async fn run<F: FnMut(Event) + Send>(req: PingReq, stop: &Stop, mut emit: F)
         let line = match e.status {
             Status::Reply => {
                 rtts.push(e.rtt_ms);
+                // IPv6: Windows does not report the hop limit of the reply
+                let ttl = match (e.ttl, ip.is_ipv6()) {
+                    (Some(t), _) => format!(" ttl={t}"),
+                    (None, true) => String::new(),
+                    (None, false) => " ttl=?".into(),
+                };
                 format!(
-                    "{} bytes from {who}: icmp_seq={seq} ttl={} time={} ms",
+                    "{} bytes from {who}: icmp_seq={seq}{ttl} time={} ms",
                     size + 8,
-                    e.ttl.map(|t| t.to_string()).unwrap_or_else(|| "?".into()),
                     fmt_rtt(e.rtt_ms)
                 )
             }
             Status::Timeout => format!("Request timed out: icmp_seq={seq}"),
             Status::TtlExpired => format!("From {who} icmp_seq={seq} Time to live exceeded"),
             Status::Unreachable => format!("From {who} icmp_seq={seq} Destination unreachable"),
+            Status::TooBig if ip.is_ipv6() => format!("From {who} icmp_seq={seq} Packet too big"),
             Status::TooBig => format!("From {who} icmp_seq={seq} Frag needed and DF set"),
             Status::Error(code) => {
                 tf!(
@@ -257,9 +292,9 @@ pub(crate) fn stopped_early() -> &'static str {
 
 /// "name (ip)" if resolution is on and there is a PTR, otherwise the IP.
 pub(crate) async fn label(
-    addr: Ipv4Addr,
+    addr: IpAddr,
     resolve: bool,
-    cache: &mut HashMap<Ipv4Addr, String>,
+    cache: &mut HashMap<IpAddr, String>,
 ) -> String {
     if !resolve {
         return addr.to_string();
@@ -339,6 +374,41 @@ mod tests {
         let s = summary("x", 2, &[]);
         assert_eq!(s.len(), 3);
         assert!(s[2].ends_with("100% packet loss"));
+    }
+
+    /// Find MTU is IPv4 only: with IPv6 chosen, or an IPv6 literal, a clear error.
+    #[tokio::test]
+    async fn trova_mtu_solo_ipv4() {
+        let stop = Stop::new();
+        let r = |host: &str, family| {
+            collect(
+                PingReq {
+                    host: host.into(),
+                    mtu: Some(true),
+                    family,
+                    ..Default::default()
+                },
+                &stop,
+            )
+        };
+        let e = r("192.0.2.1", net::Family::V6).await.unwrap_err();
+        assert!(e.starts_with("Trova MTU funziona solo con IPv4"), "{e}");
+        let e = r("2001:db8::1", net::Family::Auto).await.unwrap_err();
+        assert!(e.contains("IPv6"), "{e}");
+        let _g = crate::i18n::scoped(crate::i18n::Lang::En);
+        let e = r("192.0.2.1", net::Family::V6).await.unwrap_err();
+        assert!(
+            e.starts_with("Find MTU only works with IPv4") && !e.contains("funziona"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn famiglia_dalla_richiesta() {
+        let r: PingReq = serde_json::from_str(r#"{"host":"h","family":"6"}"#).unwrap();
+        assert_eq!(r.family, net::Family::V6);
+        let r: PingReq = serde_json::from_str(r#"{"host":"h"}"#).unwrap();
+        assert_eq!(r.family, net::Family::Auto);
     }
 
     #[tokio::test]

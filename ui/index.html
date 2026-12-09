@@ -464,7 +464,44 @@ input.sn-find{width:230px; padding:6px 10px; font-size:13px}
 .net-live .ok{color:var(--ok); font-weight:600} .net-live .err{color:var(--err); font-weight:600}
 .net-live .mono{color:var(--text); font-size:13px} .net-live .sep{color:var(--line-strong)} .net-live .hint{color:var(--muted)}
 #subnet-btn:disabled{cursor:not-allowed} #subnet-split:disabled{cursor:not-allowed; opacity:.7}
-#subnet-pfx{margin-top:12px} #subnet-pfx .chip{font-family:'JetBrains Mono',monospace; font-size:12.5px; padding:4px 10px}
+#subnet-pfx, #subnet-pfx6{margin-top:12px} #subnet-pfx6 .chip{font-family:'JetBrains Mono',monospace; font-size:12.5px; padding:4px 10px}
+#view-subnet .view-head{position:relative; padding-right:170px} #subnet-ver{position:absolute; right:0; top:4px; margin:0}
+.view-head.has-fam{position:relative; padding-right:250px} .fam-pick{position:absolute; right:0; top:4px}
+#view-subnet[data-ver="4"] [data-ver="6"], #view-subnet[data-ver="6"] [data-ver="4"]{display:none}
+/* "Come funziona" panel under every tool (open by default, state stored per tool) */
+.guide{margin-top:32px; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden}
+.guide-head{display:flex; align-items:center; gap:10px; width:100%; padding:14px 20px; background:none; border:0; color:var(--text); font:inherit; font-size:15px; font-weight:600; cursor:pointer; text-align:left}
+.guide-head:hover{background:var(--raised)}
+.guide-head svg{width:18px; height:18px; stroke:var(--info); fill:none; stroke-width:1.6; flex:none}
+.guide-head .chev{margin-left:auto; width:14px; height:14px; stroke:var(--faint); transition:transform .15s}
+.guide-head[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.guide-sub{font-weight:400; color:var(--faint); font-size:13px}
+.guide-body{padding:18px 20px 20px; border-top:1px solid var(--line)}
+.guide-body[hidden]{display:none}
+.guide-fam{font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); margin:0 0 10px}
+.guide-grid + .guide-fam{margin-top:18px}
+.guide-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px}
+.guide-card{background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px}
+.guide-card h3{font-size:14px; font-weight:600; margin-bottom:6px}
+.guide-card p{font-size:13.5px; line-height:1.5; color:var(--muted)}
+.guide-tips{margin-top:14px; border:1px solid var(--line); border-left:3px solid var(--warn); background:var(--warn-soft); border-radius:10px; padding:14px 18px}
+.guide-tips h3{font-size:14px; font-weight:600; margin-bottom:8px; color:var(--warn)}
+.guide-tips ul{margin:0; padding-left:18px}
+.guide-tips li{font-size:13.5px; line-height:1.55; color:var(--muted); margin:4px 0}
+.guide.fam-v4 [data-fam="v6"], .guide.fam-v6 [data-fam="v4"]{display:none}
+.guide.fam-v6 .guide-fam[data-fam="v6"]{margin-top:0}
+.guide-head > span:first-of-type{flex:none}
+.kv-item.wide{grid-column:span 2} .kv-item.zones .kv-v{white-space:pre-line; font-size:14px}
+.v6-bits{margin-top:18px}
+.v6-addr{font-family:'JetBrains Mono',monospace; font-size:15px; margin:8px 0 10px; color:var(--faint); word-break:break-all}
+.v6-addr .n{color:var(--info); font-weight:600}
+.v6-bar{display:flex; height:12px; border-radius:6px; overflow:hidden; background:var(--sunken); border:1px solid var(--line)}
+.v6-bar .n{background:var(--info)}
+.v6-scale{position:relative; height:16px; margin-top:4px; font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--faint)}
+.v6-scale span{position:absolute; transform:translateX(-50%)} .v6-scale span:first-child{transform:none} .v6-scale span:last-child{transform:translateX(-100%)}
+.v6-legend{display:flex; gap:18px; margin-top:4px; font-size:12.5px; color:var(--muted)}
+.v6-legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; background:var(--sunken); border:1px solid var(--line-strong)}
+.v6-legend i.n{background:var(--info); border-color:var(--info)} #subnet-pfx .chip{font-family:'JetBrains Mono',monospace; font-size:12.5px; padding:4px 10px}
 .tbl.subs th.num, .tbl.subs td.num{text-align:right}
 .tbl td.dim{color:var(--faint)}
 .brand > div{min-width:0}
@@ -489,6 +526,13 @@ input.sn-find{width:230px; padding:6px 10px; font-size:13px}
 .nb-chips .hx-src{margin:2px 4px 2px 0}
 .nb-chips .hx-src.v6{background:var(--raised)}
 .nb-dim{color:var(--faint); font-size:12.5px; align-self:center}
+.hx-src .sc{font-family:'Inter',system-ui,sans-serif; font-style:normal; font-size:10.5px; font-weight:600; letter-spacing:.03em; color:var(--faint); margin-left:6px}
+.hx-src .sc.g{color:var(--ok)}
+.nb-own{margin-top:14px}
+.nb-own h4{margin:0 0 6px; font-size:14px; font-weight:600} .nb-own h4 .mono{font-weight:400; color:var(--faint); margin-left:8px; font-size:12.5px}
+.nb-own .tbl td.m{white-space:nowrap} .nb-own .tbl td{vertical-align:top}
+.nb-own .tbl .sub{display:block; font-size:11.5px; color:var(--faint); margin-top:2px; font-family:inherit}
+.nb-own-wrap{overflow-x:auto}
 .nb-row .lan-title .tag{margin-left:8px}
 .nb-detail{padding:4px 14px 12px 68px}
 .nb-detail .tbl td.v{white-space:pre-line}
@@ -738,7 +782,7 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </nav>
 
   <div class="side-credits">
-    <div>Versione <span id="home-version">2.7.0</span></div>
+    <div>Versione <span id="home-version">2.8.0</span></div>
     <div>© 2026 Giorgio Casciola</div>
     <div>Licenza Apache 2.0</div>
   </div>
@@ -767,9 +811,14 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
 
 <!-- PING -->
 <section class="view" id="view-ping">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Ping</h1>
     <p class="lede">Verifica se un host risponde e con quali tempi, partendo da questo PC.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="ping" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="ping" data-stop="ping_stop">
     <div class="row">
@@ -790,13 +839,41 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-ping"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="ping">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-ping"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-ping">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>RTT</h3><p>Tempo di andata e ritorno di un pacchetto. In LAN sta sotto 1 ms; su Internet dipende soprattutto dalla distanza fisica.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Perdita</h3><p>Pacchetti rimasti senza risposta. Già pochi punti percentuali si sentono in VoIP e RDP.</p></div>
+      <div class="guide-card" data-fam="all"><h3>TTL</h3><p>Il valore ricevuto fa intuire il sistema remoto (64 Linux/macOS, 128 Windows, 255 apparati di rete), meno i salti attraversati.</p></div>
+      <div class="guide-card" data-fam="all"><h3>DF e MTU</h3><p>Con DF un pacchetto troppo grande viene scartato invece che spezzato. 1472 byte di dati più 28 di intestazioni fanno 1500.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Ping IPv6</h3><p>Con IPv6 il ping usa ICMPv6. Windows non riporta l'hop limit della risposta, quindi nelle righe manca il TTL. Trova MTU resta solo IPv4.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Un host che non risponde non è per forza spento: il firewall di Windows blocca ICMP di default. Prova Porte TCP.</li>
+        <li data-fam="all">Per voce e video conta più la variabilità dei tempi (jitter) che la media.</li>
+        <li data-fam="all">In IPv6 non bloccare ICMPv6 del tutto: ci passano Neighbor Discovery e Path MTU.</li>
+        <li data-fam="all">Se un host risponde in IPv4 ma non in IPv6, controlla che il firewall lasci passare ICMPv6 Echo: in IPv6 ICMP serve anche al funzionamento della rete.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- TRACEROUTE -->
 <section class="view" id="view-trace">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Traceroute</h1>
     <p class="lede">Mostra il percorso che seguono i pacchetti da questo PC fino all'host, salto per salto.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="trace" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="traceroute" data-stop="traceroute_stop">
     <div class="row">
@@ -811,6 +888,27 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-trace"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="trace">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-trace"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-trace">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Salti</h3><p>Ogni riga è un router lungo il percorso. Si scoprono mandando pacchetti con TTL crescente: ogni router che azzera il TTL risponde con un errore ICMP.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Asterischi</h3><p>Un salto senza risposta di solito è un router che non manda errori ICMP, non un guasto: conta se i salti successivi rispondono.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Tempi</h3><p>Un tempo alto su un salto intermedio che non si ripete sui successivi è il router che risponde lentamente, non un ritardo reale del percorso.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Traceroute IPv6</h3><p>In IPv6 il TTL si chiama hop limit: ogni router lo diminuisce di uno e, quando arriva a zero, risponde con un ICMPv6 Time Exceeded.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Confronta il traceroute verso la stessa destinazione da due sedi per capire dove i percorsi si separano.</li>
+        <li data-fam="v6">In IPv6 il percorso può essere diverso da quello IPv4 verso lo stesso host: provali entrambi.</li>
+        <li data-fam="all">Il percorso IPv6 può essere diverso da quello IPv4: confrontali scegliendo prima IPv4 e poi IPv6.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- SWEEP -->
@@ -831,6 +929,24 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <p class="note">MAC e rilevamento via ARP funzionano sulle reti a cui questo PC è collegato direttamente: lì vengono trovati anche gli host che bloccano il ping. Una /24 richiede da 5 a 20 secondi.</p>
   </form>
   <div class="results" id="res-sweep"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="sweep">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-sweep"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-sweep">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Ping e ARP</h3><p>Sulle reti collegate direttamente l'ARP trova anche gli host che ignorano il ping; sulle reti remote resta solo il ping.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Host silenziosi</h3><p>Un indirizzo che non risponde può essere libero oppure occupato da un dispositivo con firewall: prima di assegnarlo, controlla DHCP e DNS.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>IPv6</h3><p>Una /64 ha troppi indirizzi per essere scandita: per IPv6 usa la tabella dei vicini in Rete locale.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Avvisa chi gestisce la sicurezza prima di scandire reti intere: l'EDR può segnalarlo.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- LOCAL NETWORK -->
@@ -894,6 +1010,27 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </form>
   <div class="results" id="res-upnp"></div>
   </div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="lan">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-lan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-lan">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>ARP e NDP</h3><p>Sono le tabelle che legano IP e MAC: ARP per IPv4, NDP per IPv6. Contengono solo chi ha parlato di recente con questo PC.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Produttore dal MAC</h3><p>I primi tre byte del MAC identificano il produttore (OUI). Un MAC con il secondo bit del primo byte a 1 è casuale, tipico di telefoni e PC con privacy attiva.</p></div>
+      <div class="guide-card" data-fam="all"><h3>mDNS e SSDP</h3><p>Bonjour e UPnP sono annunci multicast: restano nel segmento e non passano i router.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Indirizzi di questo PC</h3><p>La scheda Questo PC dei Vicini elenca gli indirizzi di ogni scheda di rete: GUA è globale, ULA è locale unica (fd00::/8), LL è link-local. L'origine dice se arrivano da DHCP, SLAAC o configurazione manuale.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Lo stesso IP con due MAC diversi in poco tempo può essere un conflitto o un tentativo di ARP spoofing.</li>
+        <li data-fam="all">UPnP IGD attivo sul router permette a qualsiasi programma della LAN di aprire porte verso Internet: meglio spegnerlo.</li>
+        <li data-fam="all">Un indirizzo IPv6 deprecato è ancora valido ma non viene usato per le nuove connessioni: è normale dopo un cambio di prefisso.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- WI-FI -->
@@ -933,13 +1070,37 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
       <div id="wfm-body"><div class="empty">Avvia il monitor e cammina con il portatile nelle zone da verificare: il grafico mostra dove il segnale scende e quando la scheda cambia access point.</div></div>
     </div>
   </div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="wifi">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-wifi"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-wifi">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Segnale (RSSI)</h3><p>Si misura in dBm, valori negativi: −50 è ottimo, −67 è il minimo per voce e video, sotto −75 la connessione diventa instabile.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Canali</h3><p>In 2,4 GHz solo 1, 6 e 11 non si sovrappongono. In 5 GHz i canali sono molti di più e i canali DFS possono cambiare se rilevano un radar.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Sicurezza</h3><p>WPA3 o WPA2-AES vanno bene; WEP, WPA e TKIP sono da dismettere.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Più access point sullo stesso canale si disturbano a vicenda: alterna i canali tra AP vicini.</li>
+        <li data-fam="all">Canali larghi (80/160 MHz) danno velocità ma soffrono di più le interferenze negli uffici affollati.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- DNS -->
 <section class="view" id="view-dns">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>DNS</h1>
     <p class="lede">Interroga i record di un dominio con il DNS di questo PC o con i server che indichi, oppure analizza un dominio intero: record, delega, DNSSEC. Per il PTR basta inserire l'indirizzo IP; i nomi brevi vengono completati con il dominio del PC.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="dns" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="dns">
     <div class="seg dx-seg" role="tablist" data-tabs="dns">
@@ -972,13 +1133,39 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-dns"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="dns">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-dns"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-dns">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Tipi di record</h3><p>A e AAAA danno gli indirizzi IPv4 e IPv6, CNAME un alias, MX i server di posta, TXT testo libero (SPF, verifiche), NS i server autorevoli.</p></div>
+      <div class="guide-card" data-fam="all"><h3>TTL</h3><p>Per quanti secondi una risposta resta in cache. Abbassalo qualche giorno prima di una migrazione, così la modifica si propaga in fretta.</p></div>
+      <div class="guide-card" data-fam="all"><h3>DNSSEC</h3><p>Firma le risposte: un resolver che valida scarta quelle alterate. Una firma scaduta rende il dominio irraggiungibile per quei resolver.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Server raggiunti in IPv4 o IPv6</h3><p>Il selettore sceglie come raggiungere i server DNS, anche quelli di sistema, non il tipo di record: per gli indirizzi IPv6 di un nome chiedi il record AAAA.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Se il DNS interno e quello pubblico rispondono in modo diverso, controlla prima lo split DNS.</li>
+        <li data-fam="all">Pulisci la cache di Windows con ipconfig /flushdns dopo una modifica.</li>
+        <li data-fam="all">Il PTR di un indirizzo IPv6 sta nella zona ip6.arpa: scrivi l'indirizzo, scegli PTR e il nome con le 32 cifre rovesciate lo compone l'app.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- PORTSCAN -->
 <section class="view" id="view-portscan">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Porte TCP</h1>
     <p class="lede">Controlla quali porte accettano connessioni e legge il banner del servizio. Fino a 1024 porte, anche come intervalli (8000-8100).</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="portscan" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="portscan" data-stop="portscan_stop">
     <div class="row">
@@ -989,13 +1176,38 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <div class="presets" id="scan-presets"><span class="presets-lbl">Set pronti</span></div>
   </form>
   <div class="results" id="res-portscan"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="portscan">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-portscan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-portscan">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Aperta, chiusa, filtrata</h3><p>Aperta: un servizio risponde. Chiusa: l'host risponde ma nessuno ascolta. Filtrata: nessuna risposta, di solito un firewall scarta il pacchetto.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Solo TCP</h3><p>La scansione prova la connessione TCP; servizi UDP come DNS, SNMP o NTP vanno controllati con i loro strumenti.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Auto, IPv4, IPv6</h3><p>Con Auto si usa l'indirizzo IPv4 del nome, se c'è, altrimenti quello IPv6. Scegli IPv6 per provare le stesse porte sull'indirizzo IPv6.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Una porta aperta da questo PC può essere chiusa da un'altra rete: il risultato vale dal punto in cui scandisci.</li>
+        <li data-fam="all">Scandisci solo host di cui sei responsabile.</li>
+        <li data-fam="all">Il firewall ha regole separate per IPv4 e IPv6: una porta chiusa in IPv4 può essere aperta in IPv6. Scandisci entrambe le famiglie.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- WHOIS -->
 <section class="view" id="view-whois">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Whois e posizione</h1>
     <p class="lede">Dati di registrazione di un dominio o di un IP, interrogando direttamente il registro competente (RIPE, ARIN, nic.it…).</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="whois" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="whois">
     <div class="row">
@@ -1004,13 +1216,37 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-whois"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="whois">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-whois"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-whois">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Whois / RDAP</h3><p>Dicono chi ha registrato un dominio o a chi è assegnato un blocco di indirizzi, con le date e i contatti per gli abusi.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Posizione</h3><p>La geolocalizzazione di un IP è una stima da database: per le reti mobili e le VPN può sbagliare di centinaia di chilometri.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Indirizzi IPv6</h3><p>Anche per un IPv6 Whois indica il registro regionale e il blocco assegnato. Con un nome, il selettore decide quale indirizzo localizzare.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Per segnalare un attacco usa il contatto abuse del blocco IP, non quello del dominio.</li>
+        <li data-fam="all">I blocchi IPv6 assegnati sono molto ampi (spesso /32 o /48): la posizione indica l'organizzazione più che il luogo preciso.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- BLACKLIST -->
 <section class="view" id="view-blacklist">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Blacklist</h1>
     <p class="lede">Controlla se un IP pubblico, o il server di posta di un dominio, compare nelle principali liste antispam (DNSBL).</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="blacklist" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="blacklist">
     <div class="row">
@@ -1020,6 +1256,25 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <p class="note">Spamhaus rifiuta le query che arrivano da DNS pubblici come 8.8.8.8 o 1.1.1.1: se compare "query rifiutata", il DNS di questo PC inoltra a uno di questi.</p>
   </form>
   <div class="results" id="res-blacklist"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="blacklist">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-blacklist"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-blacklist">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>DNSBL</h3><p>Liste di IP che hanno inviato spam o malware, consultate dai server di posta tramite query DNS.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Delisting</h3><p>Prima elimina la causa (account compromesso, relay aperto), poi chiedi la rimozione: alcune liste si svuotano da sole dopo qualche giorno.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Blacklist e IPv6</h3><p>Per IPv6 l'indirizzo si scrive per esteso e si rovescia cifra per cifra (32 cifre esadecimali), poi si aggiunge la zona della lista.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Controlla l'IP pubblico da cui esce la posta, non quello del server interno.</li>
+        <li data-fam="all">Molte liste non coprono IPv6: per quelle "Pulito" dice poco. Spamhaus ZEN gestisce anche gli indirizzi IPv6.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- MYIP -->
@@ -1032,32 +1287,94 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <button class="btn" type="submit">Rileva IP pubblico</button>
   </form>
   <div class="results" id="res-myip"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="myip">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-myip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-myip">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>NAT</h3><p>L'indirizzo che Internet vede è quello del router o del firewall, condiviso da tutta la rete interna.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>IPv6</h3><p>In IPv6 di solito non c'è NAT: l'indirizzo pubblico è quello della scheda, spesso uno temporaneo per la privacy.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Se l'IP cambia dopo ogni riavvio del router, servizi esposti e whitelist hanno bisogno di un IP statico o di un DNS dinamico.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- SUBNET -->
-<section class="view" id="view-subnet">
+<section class="view" id="view-subnet" data-ver="4">
   <header class="view-head">
     <h1>Subnet</h1>
-    <p class="lede">Calcola rete, broadcast, range degli host e suddivisione di una rete IPv4.</p>
+    <p class="lede" data-ver="4">Calcola rete, broadcast, range degli host e suddivisione di una rete IPv4.</p>
+    <p class="lede" data-ver="6">Calcola rete, range degli indirizzi, zona inversa e suddivisione di una rete IPv6.</p>
+    <div class="seg" role="tablist" id="subnet-ver" aria-label="Versione IP">
+      <button type="button" role="tab" data-v="4" aria-selected="true">IPv4</button>
+      <button type="button" role="tab" data-v="6" aria-selected="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="subnet">
     <div class="row">
-      <div class="field"><label for="subnet-cidr">Rete (prefisso o maschera)</label><input type="text" id="subnet-cidr" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="subnet-cidr"><span data-ver="4">Rete (prefisso o maschera)</span><span data-ver="6">Rete (prefisso)</span></label><input type="text" id="subnet-cidr" autocomplete="off" spellcheck="false"></div>
       <div class="field"><label for="subnet-split">Suddividi in</label><select id="subnet-split" disabled><option value="">Automatica (prefisso + 2)</option></select></div>
       <button class="btn" type="submit" id="subnet-btn">Calcola</button>
     </div>
     <div class="net-live" id="subnet-live" aria-live="polite"></div>
-    <div class="presets" id="subnet-pfx"><span class="presets-lbl">Prefisso:</span></div>
-    <p class="note">Esempi: 172.16.24.0/22, 172.16.24.0/255.255.252.0 oppure 172.16.24.0 255.255.252.0. Un clic su un prefisso lo sostituisce nel campo.</p>
+    <div class="presets" id="subnet-pfx" data-ver="4"><span class="presets-lbl">Prefisso:</span></div>
+    <div class="presets" id="subnet-pfx6" data-ver="6"><span class="presets-lbl">Prefisso:</span></div>
+    <p class="note" data-ver="4">Esempi: 172.16.24.0/22, 172.16.24.0/255.255.252.0 oppure 172.16.24.0 255.255.252.0. Un clic su un prefisso lo sostituisce nel campo.</p>
+    <p class="note" data-ver="6">Esempi: 2001:db8:abcd::/48, fd12:3456:789a:10::/60, 2001:db8::1/64. Un clic su un prefisso lo sostituisce nel campo.</p>
   </form>
   <div class="results" id="res-subnet"></div>
+
+  <!-- how it works -->
+  <div class="guide fam-v4" data-guide="subnet">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-subnet"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-subnet">
+    <div class="guide-fam" data-fam="v4">IPv4</div>
+    <div class="guide-grid" data-fam="v4">
+      <div class="guide-card" data-fam="v4"><h3>Indirizzo di rete</h3><p>Il primo indirizzo del blocco rappresenta la subnet nel suo insieme: compare nelle tabelle di routing e non si assegna a un dispositivo.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Broadcast</h3><p>L'ultimo indirizzo del blocco. Un pacchetto mandato qui arriva a tutti gli host della subnet, per questo nessun host lo usa come proprio indirizzo.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Prefisso e maschera</h3><p>/22 e 255.255.252.0 dicono la stessa cosa: 22 bit per la rete, 10 per gli host. Più il prefisso è lungo, più la rete è piccola.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Wildcard</h3><p>È la maschera con i bit invertiti (/22 diventa 0.0.3.255). Serve nelle ACL e in OSPF sugli apparati Cisco, non sulle schede di rete.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Host utilizzabili</h3><p>2^(32 − prefisso) − 2. Eccezioni: la /31 per i collegamenti punto-punto senza broadcast e la /32 che indica un solo host.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Suddivisione</h3><p>Ogni bit aggiunto al prefisso dimezza la rete: una /24 diventa due /25 o quattro /26. Ogni subnet figlia parte da un multiplo della sua dimensione.</p></div>
+    </div>
+    <div class="guide-fam" data-fam="v6">IPv6</div>
+    <div class="guide-grid" data-fam="v6">
+      <div class="guide-card" data-fam="v6"><h3>La LAN è una /64</h3><p>I 64 bit bassi identificano l'interfaccia e servono a SLAAC. Un prefisso più lungo su una LAN rompe l'autoconfigurazione.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>Niente broadcast</h3><p>Il suo lavoro lo fa il multicast (ff02::1 tutti i nodi, ff02::2 i router). Ogni indirizzo del blocco è assegnabile.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>Tipi di indirizzo</h3><p>fe80::/10 link-local, su ogni scheda e valido solo sul segmento. fd00::/8 (ULA) fa da rete privata. 2000::/3 globali.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>Forma compatta</h3><p>Gli zeri iniziali di ogni gruppo si tolgono e una sola serie di gruppi a zero diventa ::. 2001:0db8:0000:0000::1 e 2001:db8::1 sono lo stesso indirizzo.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="v4">Dimensiona la subnet sugli host previsti tra qualche anno: allargarla in produzione costa più che lasciarla mezza vuota.</li>
+        <li data-fam="v4">Reti private: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16. Nelle sedi evita 192.168.0.0/24 e 192.168.1.0/24: sono le reti dei router di casa e vanno in conflitto con la VPN.</li>
+        <li data-fam="v4">Tra due router: /30, oppure /31 se l'apparato la supporta.</li>
+        <li data-fam="v6">Di solito una /48 alla sede e una /64 a ogni VLAN: sono 65.536 subnet, non serve risparmiare.</li>
+        <li data-fam="v6">Tra due router: /127 (RFC 6164).</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- HEADERS -->
 <section class="view" id="view-headers">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Header HTTP</h1>
     <p class="lede">Analizza la risposta di un sito: redirect, HSTS, header di sicurezza, Content-Security-Policy e cookie.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="headers" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="headers">
     <div class="row">
@@ -1066,13 +1383,38 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-headers"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="headers">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-headers"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-headers">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Codici di stato</h3><p>2xx riuscita, 3xx reindirizzamento, 4xx errore della richiesta (404 non trovato, 403 vietato), 5xx errore del server.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Header di sicurezza</h3><p>HSTS obbliga HTTPS, CSP limita da dove la pagina carica script, X-Frame-Options o frame-ancestors impediscono l'incorporamento in altri siti.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Cache</h3><p>Cache-Control ed ETag decidono quanto a lungo browser e proxy riusano una risposta.</p></div>
+      <div class="guide-card" data-fam="all"><h3>IPv4 o IPv6</h3><p>Con IPv4 o IPv6 tutte le richieste, redirect compresi, usano solo quella famiglia; con Auto sceglie il sistema. Serve quando il sito risponde in modo diverso sui due indirizzi.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Header come Server o X-Powered-By rivelano versioni del software: meglio nasconderli.</li>
+        <li data-fam="all">Se il sito ha un record AAAA, prova anche IPv6: un server web o un proxy dimenticato su quell'indirizzo è un errore frequente.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- SSL -->
 <section class="view" id="view-ssl">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Certificati TLS</h1>
     <p class="lede">Certificato, catena, revoca e, a richiesta, versioni e cipher accettate dal server. Anche su SMTP, IMAP, POP3 e RDP.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="ssl" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="ssl" data-stop="ssl_stop">
     <div class="row">
@@ -1088,6 +1430,26 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-ssl"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="ssl">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-ssl"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-ssl">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Catena</h3><p>Il server deve mandare il proprio certificato e gli intermedi; la radice è già nel sistema. Un intermedio mancante fa fallire alcuni client e non altri.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Nomi (SAN)</h3><p>Il nome a cui ti colleghi deve comparire tra i SAN del certificato; il campo CN non conta più per i browser.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Versioni</h3><p>TLS 1.2 e 1.3 sono quelle da tenere; TLS 1.0 e 1.1 sono dismesse.</p></div>
+      <div class="guide-card" data-fam="all"><h3>IPv4 e IPv6</h3><p>Lo stesso nome può portare a server diversi in IPv4 e in IPv6, con certificati diversi: con il selettore li controlli separatamente.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">I certificati pubblici durano sempre meno: automatizza il rinnovo dove puoi.</li>
+        <li data-fam="all">Dopo un rinnovo controlla il certificato su entrambe le famiglie: un bilanciatore dimenticato può servire ancora quello vecchio.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- EMAIL -->
@@ -1116,13 +1478,37 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <div class="row"><button class="btn" type="submit" style="margin-top:14px">Analizza header</button></div>
   </form>
   <div class="results" id="res-email"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="email">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-email"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-email">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>SPF</h3><p>Record TXT che elenca i server autorizzati a spedire per il dominio. Ammette al massimo 10 lookup DNS: oltre, la verifica fallisce.</p></div>
+      <div class="guide-card" data-fam="all"><h3>DKIM</h3><p>Firma ogni messaggio; la chiave pubblica sta nel DNS sotto selettore._domainkey.</p></div>
+      <div class="guide-card" data-fam="all"><h3>DMARC</h3><p>Dice ai destinatari cosa fare se SPF e DKIM non sono allineati al mittente visibile (none, quarantine, reject) e dove mandare i report.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Parti con DMARC p=none, leggi i report qualche settimana, poi passa a quarantine e reject.</li>
+        <li data-fam="all">Ogni servizio esterno che spedisce a nome tuo (newsletter, gestionali) va aggiunto a SPF e firmato DKIM.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- SMTP SERVER -->
 <section class="view" id="view-smtp">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>Server SMTP</h1>
     <p class="lede">Banner, reverse DNS, estensioni EHLO, TLS e certificato di un server di posta, con la trascrizione della sessione. Volendo: test di open relay, login e invio di un messaggio di prova.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="smtp" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="smtp">
     <div class="row">
@@ -1164,13 +1550,38 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <p class="note">Il test di open relay manda MAIL FROM e RCPT TO verso domini di prova riservati (example.com, example.net) e si ferma lì: nessun messaggio viene inviato. Sui server di terzi è comunque una sonda, che il server o l'EDR possono segnalare. Cifratura automatica: TLS implicito sulla 465, STARTTLS se offerto sulle altre porte. La password si invia solo su TLS con certificato verificato: indica il server con il nome presente nel certificato, non con l'IP.</p>
   </form>
   <div class="results" id="res-smtp"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="smtp">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-smtp"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-smtp">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Porte</h3><p>25 tra server di posta, 587 per l'invio dai client con STARTTLS, 465 per l'invio con TLS diretto.</p></div>
+      <div class="guide-card" data-fam="all"><h3>STARTTLS</h3><p>La connessione parte in chiaro e passa a TLS dopo il comando. Se il server non lo offre, la posta viaggia leggibile.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Open relay</h3><p>Un server che accetta posta da chiunque verso qualsiasi destinazione viene usato per lo spam e finisce in blacklist in poche ore.</p></div>
+      <div class="guide-card" data-fam="all"><h3>SMTP su IPv6</h3><p>Chi spedisce su IPv6 deve avere un PTR valido e coerente: il controllo Reverse DNS cerca il nome nella zona ip6.arpa e verifica che punti allo stesso indirizzo.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Molti provider bloccano la porta 25 in uscita: se il test fallisce da casa, riprova dalla rete aziendale.</li>
+        <li data-fam="all">Nel nome EHLO un indirizzo IPv6 si scrive come [IPv6:2001:db8::25].</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- SNMP -->
 <section class="view" id="view-snmp">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>SNMP</h1>
     <p class="lede">Leggi un apparato intero (sistema, interfacce, vicini, tabella MAC) oppure un valore, un ramo o una tabella qualsiasi da switch, firewall, server e stampanti. Sola lettura.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="snmp" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="snmp" data-stop="snmp_stop">
     <div class="presets sn-prof" id="snmp-profiles"><span class="presets-lbl">Profili</span><button type="button" class="chip" id="snmp-prof-save">+ Salva profilo</button></div>
@@ -1219,13 +1630,38 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <div class="presets hidden" id="snmp-oids" data-snpane="oid"><span class="presets-lbl">Frequenti</span></div>
   </form>
   <div class="results" id="res-snmp"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="snmp">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-snmp"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-snmp">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Versioni</h3><p>v1 e v2c usano una community in chiaro che funziona da password; v3 aggiunge utenti, autenticazione e cifratura.</p></div>
+      <div class="guide-card" data-fam="all"><h3>OID e MIB</h3><p>Ogni valore ha un OID numerico; i MIB danno i nomi leggibili. sysDescr, sysName e sysUpTime ci sono su quasi ogni apparato.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Agenti su IPv6</h3><p>Molti apparati rispondono a SNMP solo in IPv4 anche se hanno un indirizzo IPv6: l'accesso va abilitato per ciascuna famiglia.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Cambia la community "public" di fabbrica e limita SNMP agli IP del monitoraggio.</li>
+        <li data-fam="all">Usa v3 dove l'apparato lo supporta.</li>
+        <li data-fam="all">Se l'agente risponde in IPv4 ma non in IPv6, controlla le ACL SNMP dell'apparato per IPv6.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- NTP -->
 <section class="view" id="view-ntp">
-  <header class="view-head">
+  <header class="view-head has-fam">
     <h1>NTP</h1>
     <p class="lede">Confronta l'ora di un server NTP con quella di questo PC e ne mostra precisione e stratum.</p>
+    <div class="seg seg-pick fam-pick" role="radiogroup" data-fam-for="ntp" aria-label="Famiglia di indirizzi">
+      <button type="button" role="radio" data-f="auto" aria-checked="true" title="IPv4 se il nome ne ha uno, altrimenti IPv6">Auto</button>
+      <button type="button" role="radio" data-f="4" aria-checked="false">IPv4</button>
+      <button type="button" role="radio" data-f="6" aria-checked="false">IPv6</button>
+    </div>
   </header>
   <form class="panel" data-submit="ntp">
     <div class="row">
@@ -1235,6 +1671,25 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <div class="presets" id="ntp-presets"><span class="presets-lbl">Server pubblici</span></div>
   </form>
   <div class="results" id="res-ntp"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="ntp">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-ntp"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-ntp">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Stratum</h3><p>Distanza dalla sorgente di tempo: 1 è collegato direttamente a un orologio di riferimento, ogni livello in più aggiunge uno.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Offset</h3><p>Differenza tra l'orologio di questo PC e quello del server. Kerberos rifiuta l'accesso oltre 5 minuti di scarto.</p></div>
+      <div class="guide-card" data-fam="all"><h3>NTP su IPv6</h3><p>La richiesta parte da un socket IPv6 verso la porta UDP 123 del server: serve che il firewall la lasci passare anche per IPv6.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">In dominio i PC prendono l'ora dai domain controller; solo il PDC emulator va puntato a una fonte esterna.</li>
+        <li data-fam="all">Se il server si sincronizza con una fonte IPv6, il Ref ID non è un indirizzo IPv4 ma un'impronta di quello IPv6: non va letto come IP.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- WOL -->
@@ -1257,6 +1712,24 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <p class="note">Con 255.255.255.255 il pacchetto parte da tutte le schede di rete del PC. Per un'altra VLAN indica il suo broadcast (per una /24, l'indirizzo .255): il router o il firewall deve inoltrare il directed broadcast su quell'interfaccia e avere una policy per UDP 9.</p>
   </form>
   <div class="results" id="res-wol"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="wol">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-wol"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-wol">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Magic packet</h3><p>Un pacchetto UDP con 6 byte FF seguiti dal MAC ripetuto 16 volte, mandato in broadcast sulla rete del PC da accendere.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Requisiti</h3><p>Va abilitato nel BIOS/UEFI e nelle proprietà della scheda di rete. Il Fast Startup di Windows spesso lo impedisce dopo uno spegnimento.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Su un'altra subnet il broadcast non passa il router: serve un broadcast diretto (es. 192.168.20.255) abilitato sul router.</li>
+        <li data-fam="all">Di solito funziona solo via cavo, non in Wi-Fi.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- PASSWORD GENERATOR -->
@@ -1305,13 +1778,31 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
   </div>
   <p class="note">"Copia" mette la password negli appunti senza salvarla nella cronologia di Windows (Win+V) e la cancella dopo 30 secondi, se nel frattempo non hai copiato altro.</p>
   <div class="results" id="res-pwgen"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="pwgen">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-pwgen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-pwgen">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Entropia</h3><p>Misura in bit quanto è difficile indovinare la password. Sopra 80 bit è robusta; aumenta più con la lunghezza che con i simboli.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Pronunciabile</h3><p>Alterna consonanti e vocali per renderla più facile da dettare o digitare, ma a parità di lunghezza è meno robusta: compensa allungandola.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Caratteri ambigui</h3><p>Escludere 0/O e 1/l/I evita errori quando la password va letta da un foglio o dettata al telefono.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Una password diversa per ogni servizio, salvata in un password manager.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- NUMBER CONVERTER -->
 <section class="view" id="view-numconv">
   <header class="view-head">
     <h1>Convertitore numerico</h1>
-    <p class="lede">Decimale, esadecimale e binario, aggiornati mentre scrivi in uno qualsiasi dei campi. Interi con segno in complemento a due, griglia dei bit, ordine dei byte, IPv4 e ASCII.</p>
+    <p class="lede">Decimale, esadecimale e binario, aggiornati mentre scrivi in uno qualsiasi dei campi. Interi con segno in complemento a due, griglia dei bit, ordine dei byte, IPv4, IPv6 e ASCII.</p>
   </header>
   <div class="panel" id="nc-panel">
     <div class="row nc-opts">
@@ -1337,6 +1828,9 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
       <label for="nc-ip" class="nc-ip">IPv4<span class="hint">32 bit, es. 192.0.2.10</span></label>
       <input type="text" id="nc-ip" class="nc-ip" autocomplete="off" spellcheck="false">
       <div class="row-act nc-ip"><button type="button" data-nc-copy="ip">Copia</button></div>
+      <label for="nc-ip6" class="nc-ip6">IPv6<span class="hint">128 bit con larghezza libera, es. 2001:db8::10</span></label>
+      <input type="text" id="nc-ip6" class="nc-ip6" autocomplete="off" spellcheck="false">
+      <div class="row-act nc-ip6"><button type="button" data-nc-copy="ip6">Copia</button></div>
     </div>
     <p class="nc-msg" id="nc-msg" aria-live="polite"></p>
   </div>
@@ -1350,6 +1844,24 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     <div id="nc-info"></div>
   </div>
   <p class="note">Clic su un bit per accenderlo o spegnerlo. "Libera" accetta numeri fino a 1024 bit, solo senza segno; con 8–64 bit un valore troppo grande viene troncato e segnalato. "Copia" copia il valore senza spazi.</p>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="numconv">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-numconv"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-numconv">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Basi</h3><p>Lo stesso numero in decimale, binario (base 2) ed esadecimale (base 16): ogni cifra esadecimale vale 4 bit.</p></div>
+      <div class="guide-card" data-fam="v4"><h3>Indirizzi IPv4</h3><p>Un IPv4 è un numero a 32 bit scritto come quattro ottetti decimali: 192.168.1.1 vale 3232235777.</p></div>
+      <div class="guide-card" data-fam="v6"><h3>Indirizzi IPv6</h3><p>Un IPv6 è un numero a 128 bit scritto come otto gruppi esadecimali da 16 bit.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Il binario aiuta a capire maschere e subnet: i bit a 1 della maschera sono la parte di rete.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 <!-- UUID GENERATOR -->
@@ -1412,6 +1924,23 @@ input[type=range]{width:100%; height:22px; accent-color:var(--focus); cursor:poi
     </div>
   </form>
   <div class="results" id="res-uuid"></div>
+
+  <!-- how it works -->
+  <div class="guide" data-guide="uuid">
+    <button type="button" class="guide-head" aria-expanded="true" aria-controls="guide-uuid"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span>Come funziona</span> <span class="guide-sub">concetti di base e consigli</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="guide-body" id="guide-uuid">
+    <div class="guide-grid">
+      <div class="guide-card" data-fam="all"><h3>Versioni</h3><p>v4 è completamente casuale; v5 si ricava da un namespace e un nome, quindi lo stesso nome dà sempre lo stesso UUID; v7 inizia con un timestamp, si ordina per data di creazione e indicizza meglio nei database.</p></div>
+      <div class="guide-card" data-fam="all"><h3>Unicità</h3><p>Con 122 bit casuali la probabilità di due UUID v4 uguali è trascurabile anche generandone miliardi.</p></div>
+    </div>
+    <div class="guide-tips">
+      <h3>Consigli pratici</h3>
+      <ul>
+        <li data-fam="all">Gli UUID non sono segreti: non usarli come token o password.</li>
+      </ul>
+    </div>
+    </div>
+  </div>
 </section>
 
 </main>

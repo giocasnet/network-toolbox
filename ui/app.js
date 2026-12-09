@@ -55,7 +55,7 @@ const COMMANDS = {
   '/api/traceroute': 'traceroute', '/api/traceroute/stream': 'traceroute_stream',
   '/api/wol': 'wol',
   '/api/dns': 'dns', '/api/blacklist': 'blacklist',
-  '/api/whois': 'whois', '/api/subnet': 'subnet', '/api/myip': 'myip',
+  '/api/whois': 'whois', '/api/subnet': 'subnet', '/api/subnet6': 'subnet6', '/api/myip': 'myip',
   '/api/headers': 'headers', '/api/ssl': 'ssl', '/api/emailheader': 'emailheader', '/api/ntp': 'ntp',
   '/api/snmp': 'snmp', '/api/smtp': 'smtp_test',
   '/api/pwgen': 'pwgen_password', '/api/pwgen/estimate': 'pwgen_estimate',
@@ -364,33 +364,60 @@ presets('dns-presets', [['Google 8.8.8.8','8.8.8.8'], ['Cloudflare 1.1.1.1','1.1
 /* ── Subnet: while typing, the line under the field says how the backend reads it (same command as "Calcola",
       so the rules are the same); the red state comes only after a pause, and an address still without prefix
       or mask gets a grey hint instead of an error. The chips replace the prefix, the "Suddividi in" list follows
-      the prefix (disabled until the network is valid) and keeps the choice while it is still valid. ── */
-const snet = {seq: 0, timer: 0, prefix: null, value: null, split: null};
-presets('subnet-pfx', [8, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(p => ['/' + p, p]), p => {
+      the prefix (disabled until the network is valid) and keeps the choice while it is still valid.
+      The IPv4 | IPv6 selector (stored) picks the command (subnet / subnet6) and the texts with data-ver; typing
+      an address of the other version switches it. IPv6 counts arrive as decimal strings (up to 2^128): BigInt. ── */
+const snet = {seq: 0, timer: 0, prefix: null, value: null, split: null, ver: '4'};
+const big = s => BigInt(s).toLocaleString(LOC);
+const pow2 = n => '2<sup>' + (+n) + '</sup>';   // HTML
+const v6auto = p => p < 64 ? (Math.floor(p / 4) + 1) * 4 : null;
+function subnetPick(p){
   const a = val('subnet-cidr').split(/[\s/]+/)[0];
   if (!a) return $('subnet-cidr').focus();
   $('subnet-cidr').value = a + '/' + p;
   subnetLive(true);
-});
-function subnetLive(now){
+}
+presets('subnet-pfx', [8, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(p => ['/' + p, p]), subnetPick);
+presets('subnet-pfx6', [32, 36, 40, 44, 48, 52, 56, 60, 64, 112, 126, 127, 128].map(p => ['/' + p, p]), subnetPick);
+function subnetVer(v, keep){
+  if (v === snet.ver && keep) return;
+  snet.ver = v; snet.split = null;
+  $('view-subnet').dataset.ver = v;
+  const g = document.querySelector('#view-subnet .guide');
+  if (g){ g.classList.toggle('fam-v4', v === '4'); g.classList.toggle('fam-v6', v === '6'); }
+  document.querySelectorAll('#subnet-ver button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+  store.set('subnet-ver', v);
+  subnetLive(true);
+}
+document.querySelectorAll('#subnet-ver button').forEach(b => b.addEventListener('click', () => subnetVer(b.dataset.v, true)));
+function subnetLive(now, typed){
   clearTimeout(snet.timer);
   const v = val('subnet-cidr');
+  // while typing, an address of the other version switches the selector (the text stays)
+  if (typed && snet.ver === '4' && v.includes(':')) return subnetVer('6');
+  if (typed && snet.ver === '6' && /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}([\s/]|$)/.test(v)) return subnetVer('4');
   $('subnet-cidr').removeAttribute('aria-invalid'); $('subnet-btn').disabled = false;
   if (!v){ ++snet.seq; return subnetShow(null, ''); }
   snet.timer = setTimeout(async () => {
     const seq = ++snet.seq;
     if (!/[\s/]/.test(v)) return subnetShow({hint: v}, v);   // only the address so far
-    const d = await call('/api/subnet', {cidr: v, split: '0'});
+    const d = await call(snet.ver === '6' ? '/api/subnet6' : '/api/subnet', {cidr: v, split: '0'});
     if (seq === snet.seq && v === val('subnet-cidr')) subnetShow(d, v);
   }, now ? 0 : 300);
 }
 function subnetShow(d, v){
-  const box = $('subnet-live'), ok = d && !d.error && !d.hint;
-  document.querySelectorAll('#subnet-pfx .chip').forEach(c => c.classList.toggle('on', ok && c.textContent === '/' + d.prefix));
+  const box = $('subnet-live'), ok = d && !d.error && !d.hint, v6 = snet.ver === '6';
+  document.querySelectorAll(v6 ? '#subnet-pfx6 .chip' : '#subnet-pfx .chip').forEach(c => c.classList.toggle('on', ok && c.textContent === '/' + d.prefix));
   snet.prefix = ok ? d.prefix : null; snet.value = ok ? v : null;
   subnetSplit();
   if (d && d.hint){
     $('subnet-btn').disabled = true;
+    if (v6){
+      box.innerHTML = '<span class="hint">' + (d.hint.includes(':') && /^[0-9a-f:.%]+$/i.test(d.hint)
+        ? __('Aggiungi il prefisso (es. {a}/64) oppure scegli un prefisso qui sotto.', {a: esc(d.hint)})
+        : __('Scrivi la rete con il prefisso, es. 2001:db8:abcd::/48.')) + '</span>';
+      return;
+    }
     const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(d.hint);
     box.innerHTML = '<span class="hint">' + (ip && ip.slice(1).every(o => +o <= 255)
       ? __('Aggiungi il prefisso o la maschera (es. {a}/24 o {a} 255.255.255.0) oppure scegli un prefisso qui sotto.', {a: esc(d.hint)})
@@ -404,15 +431,35 @@ function subnetShow(d, v){
   }
   if (!ok){ box.innerHTML = ''; return; }
   const sep = '<span class="sep">·</span>', m = x => '<span class="mono">' + esc(x) + '</span>';
+  if (v6){
+    box.innerHTML = '<span class="ok">✓ ' + esc(d.cidr) + '</span>' + sep
+      + '<span>' + (d.total === '1' ? __('{n} indirizzo', {n: m('1')}) : __('{n} indirizzi', {n: d.host_bits > 16 ? '<span class="mono">' + pow2(d.host_bits) + '</span>' : m(big(d.total))})) + '</span>'
+      + (d.nets64 && d.nets64 !== '1' ? sep + '<span>' + __('{n} reti /64', {n: m(big(d.nets64))}) + '</span>' : '') + sep
+      + '<span>' + m(d.first === d.last ? d.first : d.first + ' – ' + d.last) + '</span>';
+    return;
+  }
   box.innerHTML = '<span class="ok">✓ ' + esc(d.cidr) + '</span>' + sep
     + '<span>' + __('maschera {m}', {m: m(d.netmask)}) + '</span>' + sep
     + '<span>' + (d.usable_hosts === 1 ? __('{n} host utilizzabile', {n: m('1')}) : __('{n} host utilizzabili', {n: m(d.usable_hosts.toLocaleString(LOC))})) + '</span>' + sep
     + '<span>' + m(d.first_host + ' – ' + d.last_host) + '</span>';
 }
 function subnetSplit(){
-  const s = $('subnet-split'), p = snet.prefix;
-  let opts = [['', __('Automatica (prefisso + 2)')]], want = '';
-  if (p !== null){
+  const s = $('subnet-split'), p = snet.prefix, v6 = snet.ver === '6';
+  let opts = [['', v6 ? __('Automatica (multiplo di 4)') : __('Automatica (prefisso + 2)')]], want = '';
+  if (p !== null && v6){
+    // every prefix up to 8 bits longer, then the nibble boundaries, and always /64, /127 and /128
+    opts = [['0', __('Nessuna')]];
+    for (let x = p + 1; x <= 128; x++){
+      if (x - p > 8 && x % 4 && x !== 127) continue;
+      const n = big((1n << BigInt(x - p)).toString());
+      opts.push([String(x), x < 64 ? __('/{x} — {n} reti da {m} /64', {x, n, m: big((1n << BigInt(64 - x)).toString())})
+        : x === 64 ? __('/{x} — {n} reti /64', {x, n})
+        : x === 128 ? __('/{x} — {n} indirizzi singoli', {x, n})
+        : __('/{x} — {n} reti da {h} indirizzi', {x, n, h: big((1n << BigInt(128 - x)).toString())})]);
+    }
+    const a = v6auto(p);
+    want = snet.split === '0' || +snet.split > p ? snet.split : a ? String(a) : '0';
+  } else if (p !== null){
     opts = [['0', __('Nessuna')]];
     for (let x = p + 1; x <= 32; x++){
       const n = (2 ** (x - p)).toLocaleString(LOC), h = x >= 31 ? 2 ** (32 - x) : 2 ** (32 - x) - 2;
@@ -421,10 +468,49 @@ function subnetSplit(){
     want = snet.split === '0' || +snet.split > p ? snet.split : p < 30 ? String(Math.min(p + 2, 30)) : '0';
   }
   s.innerHTML = opts.map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('');
+  if (![...s.options].some(o => o.value === want)) want = opts[0][0];
   s.value = want; s.disabled = p === null;
 }
-$('subnet-cidr').addEventListener('input', () => subnetLive(false));
+$('subnet-cidr').addEventListener('input', () => subnetLive(false, true));
 $('subnet-split').addEventListener('change', () => { snet.split = $('subnet-split').value; });
+
+/* IPv6 result: boxes (the long values take two columns), the 128 bits with the network part and the subdivision */
+function subnet6Html(d){
+  const tot = big(d.total) + (d.host_bits > 16 ? ' (2^' + d.host_bits + ')' : '');
+  const zones = d.reverse_zones.join('\n') + (d.zone_count > d.reverse_zones.length ? '\n' + __('… {n} zone in tutto', {n: d.zone_count}) : '');
+  let html = kv([
+    [__('Rete'), d.cidr, 'info big wide'], [__('Indirizzi totali'), tot, 'ok wide'],
+    [__('Reti /64'), d.nets64 ? big(d.nets64) : null, 'ok big'], [__('Primo indirizzo'), d.first], [__('Ultimo indirizzo'), d.last, 'wide'],
+    [__('Forma estesa'), d.expanded, 'wide'], [__('Maschera'), d.netmask, 'wide'],
+    [d.zone_count > 1 ? __('Zone inverse (PTR)') : __('Zona inversa (PTR)'), zones, 'wide zones'],
+    [__('Tipo'), d.kind, d.global ? 'warn txt' : 'txt']]).replace(' (2^' + d.host_bits + ')', ' (' + pow2(d.host_bits) + ')');
+  const hex = d.expanded.replace(/:/g, '');
+  let addr = '', k = 0;
+  for (let i = 0; i < 32; i++){
+    const n = i * 4 < d.prefix;
+    if (n !== (k === 1)){ if (k) addr += '</span>'; addr += n ? '<span class="n">' : '<span>'; k = n ? 1 : 2; }
+    if (i && i % 4 === 0) addr += ':';
+    addr += hex[i];
+  }
+  addr += '</span>';
+  html += '<div class="v6-bits"><div class="sub">' + __('Struttura dei 128 bit') + '</div>'
+    + '<div class="v6-addr">' + addr + '</div>'
+    + '<div class="v6-bar"><div class="n" style="width:' + (d.prefix / 128 * 100) + '%"></div></div>'
+    + '<div class="v6-scale">' + [0, 32, 64, 96, 128].map(x => '<span style="left:' + (x / 128 * 100) + '%">' + x + '</span>').join('') + '</div>'
+    + '<div class="v6-legend"><span><i class="n"></i>' + __('Rete: {n} bit', {n: d.prefix}) + '</span><span><i></i>' + __('Host: {n} bit', {n: d.host_bits}) + '</span></div></div>';
+  if (d.subnets && d.subnets.length){
+    const tot = big(d.sub_count), n64 = d.sub_prefix <= 64;
+    html += '<div class="sub">' + (BigInt(d.sub_count) > BigInt(d.subnets.length)
+      ? __('Suddivisione in /{p}: le prime {n} di {tot} reti', {p: d.sub_prefix, n: d.subnets.length, tot})
+      : __('Suddivisione in /{p} ({tot} reti)', {p: d.sub_prefix, tot})) + '</div>'
+      + '<table class="tbl subs"><thead><tr><th>' + __('Rete') + '</th><th>' + __('Primo indirizzo') + '</th><th>' + __('Ultimo indirizzo')
+      + '</th><th class="num">' + (n64 ? __('Reti /64') : __('Indirizzi')) + '</th></tr></thead><tbody>'
+      + d.subnets.map(r => '<tr><td class="v">' + esc(r.cidr) + '</td><td class="v">' + esc(r.first) + '</td><td class="v">'
+        + esc(r.last) + '</td><td class="v num">' + big(n64 ? r.nets64 : r.total) + '</td></tr>').join('')
+      + '</tbody></table>';
+  }
+  return html;
+}
 
 /* ── options stored in the browser ── */
 const store = {
@@ -436,6 +522,34 @@ const store = {
   $(id).addEventListener('change', () => store.set(id, $(id).checked));
 });
 $('dns-servers').value = store.get('dns-servers', '');
+/* "Come funziona" panels: open by default, a click on the heading closes or opens them, the state is stored
+   per tool (ntb-guide-<view>, false only when closed) */
+document.querySelectorAll('.guide').forEach(g => {
+  const head = g.querySelector('.guide-head'), body = g.querySelector('.guide-body'), key = 'guide-' + g.dataset.guide;
+  const set = open => { head.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
+  set(store.get(key, true) !== false);
+  head.addEventListener('click', () => {
+    const open = head.getAttribute('aria-expanded') !== 'true';
+    set(open); store.set(key, open);
+  });
+});
+// IPv4 | IPv6 of the Subnet calculator (last choice)
+if (store.get('subnet-ver', '4') === '6') subnetVer('6');
+
+// host:port, with IPv6 in brackets ([2001:db8::1]:443)
+function hostPort(h, p){ return (h.includes(':') && !h.startsWith('[') ? '[' + h + ']' : h) + ':' + p; }
+
+// Auto | IPv4 | IPv6 of the tools that resolve a name (last choice, per tool)
+function famGet(v){ return store.get('fam-' + v, 'auto'); }
+function famSet(v, f, save){
+  document.querySelectorAll('[data-fam-for="' + v + '"] button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.f === f)));
+  if (save) store.set('fam-' + v, f);
+}
+document.querySelectorAll('.fam-pick').forEach(g => {
+  const v = g.dataset.famFor;
+  famSet(v, famGet(v), false);
+  g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => famSet(v, b.dataset.f, true)));
+});
 $('dns-servers').addEventListener('change', () => store.set('dns-servers', val('dns-servers')));
 
 /* ── network ── */
@@ -600,7 +714,7 @@ function pingSummary(out, meta, stopped){
   const rtt  = out.match(/= ([\d.]+)\/([\d.]+)\/([\d.]+)\/([\d.]+) ms/);
   const l = loss === undefined ? null : parseFloat(loss);
   const st = l === null ? 'err' : l === 0 ? 'ok' : l === 100 ? 'err' : 'warn';
-  const name = meta ? meta.ptr || (meta.name && !/^\d+\.\d+\.\d+\.\d+$/.test(meta.name) ? meta.name : (meta.ptr || '')) : '';
+  const name = meta ? meta.ptr || (meta.name && !/^\d+\.\d+\.\d+\.\d+$/.test(meta.name) && !meta.name.includes(':') ? meta.name : (meta.ptr || '')) : '';
   return {status: st, prefix: kv([
     [__('Nome host'), name || __('nessun record PTR'), 'txt' + (name ? '' : ' warn')],
     [__('Pacchetti ricevuti'), sent ? __('{recv} su {sent}', {recv, sent}) : '—', st + ' big'],
@@ -645,7 +759,7 @@ const tools = {
     const host = val('ping-host'), count = val('ping-count') || 4;
     if (!host) return $('ping-host').focus();
     const payload = {host, count, interval_ms: val('ping-interval'), timeout_ms: val('ping-timeout'), resolve: $('opt-resolve').checked,
-      size: pingSize(), dont_fragment: $('opt-df').checked};
+      size: pingSize(), dont_fragment: $('opt-df').checked, family: famGet('ping')};
     if ($('opt-live').checked) return runLive('ping', 'Ping', host, '/api/ping/stream', payload, form, pingSummary);
     run('ping', 'Ping', host, async () => {
       const d = await call('/api/ping', payload);
@@ -660,14 +774,14 @@ const tools = {
     if (form.dataset.running) return;
     const host = val('ping-host');
     if (!host) return $('ping-host').focus();
-    const payload = {host, timeout_ms: val('ping-timeout'), resolve: false, mtu: true};
+    const payload = {host, timeout_ms: val('ping-timeout'), resolve: false, mtu: true, family: famGet('ping')};
     runLive('ping', __('Ping — MTU'), host, '/api/ping/stream', payload, form, mtuSummary);
   },
 
   traceroute: form => {
     const host = val('trace-host');
     if (!host) return $('trace-host').focus();
-    const payload = {host, max_hops: val('trace-hops'), timeout_ms: val('trace-timeout'), resolve: $('trace-resolve').checked};
+    const payload = {host, max_hops: val('trace-hops'), timeout_ms: val('trace-timeout'), resolve: $('trace-resolve').checked, family: famGet('trace')};
     if ($('trace-live').checked) return runLive('trace', 'Traceroute', host, '/api/traceroute/stream', payload, form, traceSummary);
     run('trace', 'Traceroute', host, async () => {
       const d = await call('/api/traceroute', payload);
@@ -794,7 +908,7 @@ const tools = {
     store.set('dns-servers', val('dns-servers'));
     const label = servers.length > 1 ? servers.length + ' server' : (servers[0] || __('resolver di sistema'));
     run('dns', 'DNS ' + $('dns-type').value, host + '  @ ' + label, async () => {
-      const d = await call('/api/dns', {host, type, servers});
+      const d = await call('/api/dns', {host, type, servers, family: famGet('dns')});
       if (d.error) return fail(d.error);
       const res = d.results;
       const okRes = res.filter(r => r.status === 'NOERROR');
@@ -846,7 +960,7 @@ const tools = {
       bar.firstChild.style.width = Math.round(done / Math.max(total, 1) * 100) + '%';
     };
     try {
-      const d = await TAURI.invoke('portscan', {req: {host, ports}, onEvent: ch});
+      const d = await TAURI.invoke('portscan', {req: {host, ports, family: famGet('portscan')}, onEvent: ch});
       // when the scan is closed (finished or stopped) the full summary, with the ports in order
       const open = d.results.filter(r => r.status === 'OPEN');
       body.innerHTML = portsBody(d);
@@ -863,7 +977,7 @@ const tools = {
     const host = val('whois-host');
     if (!host) return $('whois-host').focus();
     run('whois', 'Whois', host, async () => {
-      const d = await call('/api/whois', {host});
+      const d = await call('/api/whois', {host, family: famGet('whois')});
       if (d.error) return fail(d.error);
       const g = d.geo || {};
       let html = '';
@@ -877,7 +991,7 @@ const tools = {
     const host = val('bl-host');
     if (!host) return $('bl-host').focus();
     run('blacklist', 'Blacklist', host, async () => {
-      const d = await call('/api/blacklist', {host});
+      const d = await call('/api/blacklist', {host, family: famGet('blacklist')});
       if (d.error) return fail(d.error);
       const listed = d.results.filter(r => r.state === 'listed');
       const errs = d.results.filter(r => r.state === 'error');
@@ -922,6 +1036,16 @@ const tools = {
     // the chosen subdivision only if the list refers to this text (otherwise automatic)
     const split = snet.value === cidr ? $('subnet-split').value : '';
     run('subnet', 'Subnet', cidr, async () => {
+      if (snet.ver === '6'){
+        const d = await call('/api/subnet6', {cidr, split});
+        if (d.error) return fail(d.error);
+        // text for "Copia": the HTML has 2<sup>n</sup>, which would be copied as 2n
+        const text = [[__('Rete'), d.cidr], [__('Indirizzi totali'), big(d.total) + ' (2^' + d.host_bits + ')'], [__('Reti /64'), d.nets64 && big(d.nets64)],
+          [__('Primo indirizzo'), d.first], [__('Ultimo indirizzo'), d.last], [__('Forma estesa'), d.expanded], [__('Maschera'), d.netmask],
+          [__('Zona inversa (PTR)'), d.reverse_zones.join(', ')], [__('Tipo'), d.kind]].filter(r => r[1]).map(r => r[0] + ': ' + r[1])
+          .concat(d.subnets.length ? [''].concat(d.subnets.map(r => r.cidr + '\t' + r.first + '\t' + r.last)) : []).join('\n');
+        return {html: subnet6Html(d), text};
+      }
       const d = await call('/api/subnet', {cidr, split});
       if (d.error) return fail(d.error);
       let html = kv([
@@ -948,7 +1072,7 @@ const tools = {
     const url = val('hdr-url');
     if (!url) return $('hdr-url').focus();
     run('headers', 'Header HTTP', url, async () => {
-      const d = await call('/api/headers', {url});
+      const d = await call('/api/headers', {url, family: famGet('headers')});
       if (d.error) return fail(d.error);
       return headersRender(d);
     }, form);
@@ -958,8 +1082,8 @@ const tools = {
   ssl: async form => {
     const host = val('ssl-host'), port = val('ssl-port') || 443;
     if (!host) return $('ssl-host').focus();
-    const req = {host, port, protocol: $('ssl-proto').value, sni: val('ssl-sni'), scan: $('ssl-scan').checked};
-    const strip = newStrip('ssl', __('Certificato TLS'), host + ':' + port);
+    const req = {host, port, protocol: $('ssl-proto').value, sni: val('ssl-sni'), scan: $('ssl-scan').checked, family: famGet('ssl')};
+    const strip = newStrip('ssl', __('Certificato TLS'), hostPort(host, port));
     const body = strip.querySelector('.strip-body');
     const idle = busy(form);
     // stays on the open tab even when the result is redrawn
@@ -1082,8 +1206,8 @@ const tools = {
     const auth = $('smtp-auth').checked, send = $('smtp-send').checked;
     const req = {host, port, security: $('smtp-sec').value, ehlo: val('smtp-ehlo'), relay: $('smtp-relay').checked,
       auth, user: auth ? val('smtp-user') : '', password: auth ? $('smtp-pass').value : '',
-      send, from: send ? val('smtp-from') : '', to: send ? val('smtp-to') : '', subject: send ? val('smtp-subject') : '', body: send ? $('smtp-body').value : ''};
-    const strip = newStrip('smtp', __('Server SMTP'), host + ':' + port);
+      send, from: send ? val('smtp-from') : '', to: send ? val('smtp-to') : '', subject: send ? val('smtp-subject') : '', body: send ? $('smtp-body').value : '', family: famGet('smtp')};
+    const strip = newStrip('smtp', __('Server SMTP'), hostPort(host, port));
     const body = strip.querySelector('.strip-body');
     body.innerHTML = '<pre class="out live-cursor"></pre>';
     const preEl = body.querySelector('pre');
@@ -1113,7 +1237,7 @@ const tools = {
     const host = val('ntp-host');
     if (!host) return $('ntp-host').focus();
     run('ntp', 'NTP', host, async () => {
-      const d = await call('/api/ntp', {host});
+      const d = await call('/api/ntp', {host, family: famGet('ntp')});
       if (d.error) return fail(d.error);
       const off = Math.abs(d.offset_ms), oc = off < 10 ? 'ok' : off < 100 ? 'warn' : 'err';
       const sc = d.stratum <= 2 ? 'ok' : d.stratum <= 4 ? 'warn' : 'err';
@@ -1695,14 +1819,15 @@ document.querySelectorAll('#view-pwgen form input').forEach(i =>
 pwLoad(); pwSync(); renderHist(); pwPreview();
 
 /* ── Numeric converter ── */
-const NC_IDS = {dec:'nc-dec', hex:'nc-hex', bin:'nc-bin', ip:'nc-ip'};
+const NC_IDS = {dec:'nc-dec', hex:'nc-hex', bin:'nc-bin', ip:'nc-ip', ip6:'nc-ip6'};
 const nc = {width:'32', src:null, last:null, seq:0};
-const ncCompact = (base, v) => base === 'dec' || base === 'ip' ? v : v.replace(/\s/g, '');
+const ncCompact = (base, v) => base === 'dec' || base === 'ip' || base === 'ip6' ? v : v.replace(/\s/g, '');
 function ncOptsSync(){
   document.querySelectorAll('#nc-width button').forEach(b => b.setAttribute('aria-checked', b.dataset.w === nc.width));
   $('nc-signed').disabled = nc.width === 'free';
   $('nc-signed').closest('.check').title = nc.width === 'free' ? __('Con larghezza libera solo senza segno') : '';
   document.querySelectorAll('#view-numconv .nc-ip').forEach(e => e.classList.toggle('hidden', !(nc.width === '32' || nc.width === 'free')));
+  document.querySelectorAll('#view-numconv .nc-ip6').forEach(e => e.classList.toggle('hidden', nc.width !== 'free'));
   store.set('numconv', {width: nc.width, signed: $('nc-signed').checked});
 }
 function ncMsg(text, cls){ const m = $('nc-msg'); m.className = 'nc-msg' + (cls ? ' ' + cls : ''); m.textContent = text || ''; }
@@ -1720,7 +1845,7 @@ async function ncConvert(base, value, all){
   Object.values(NC_IDS).forEach(id => $(id).removeAttribute('aria-invalid'));
   if (d.error){ $(NC_IDS[base]).setAttribute('aria-invalid', 'true'); ncMsg('✕ ' + d.error, 'err'); return; }
   nc.src = {base, value}; nc.last = d;
-  const out = {dec: d.dec, hex: d.hex, bin: d.bin, ip: d.ipv4 || ''};
+  const out = {dec: d.dec, hex: d.hex, bin: d.bin, ip: d.ipv4 || '', ip6: d.ipv6 || ''};
   Object.entries(NC_IDS).forEach(([b, id]) => { if (all || b !== base) $(id).value = out[b]; });
   ncMsg(d.warning ? '! ' + d.warning : '', d.warning ? 'warn' : '');
   ncRender(d);
@@ -1753,6 +1878,7 @@ function ncRender(d){
     d.swapped ? [__('Byte (little endian, ordine di Intel)'), d.bytes_le] : null,
     d.swapped ? [__('Valore con i byte invertiti'), d.swapped] : null,
     d.ipv4 ? ['IPv4', d.ipv4] : null,
+    d.ipv6 ? ['IPv6', d.ipv6] : null,
     d.ascii ? ['ASCII', d.ascii] : null
   ].filter(Boolean));
 }
@@ -1761,7 +1887,7 @@ Object.entries(NC_IDS).forEach(([base, id]) => {
   // on leaving the field, the one being edited also takes the normalised form
   $(id).addEventListener('blur', () => {
     if (nc.last && nc.src && nc.src.base === base && !$(id).hasAttribute('aria-invalid'))
-      $(id).value = {dec: nc.last.dec, hex: nc.last.hex, bin: nc.last.bin, ip: nc.last.ipv4 || $(id).value}[base];
+      $(id).value = {dec: nc.last.dec, hex: nc.last.hex, bin: nc.last.bin, ip: nc.last.ipv4 || $(id).value, ip6: nc.last.ipv6 || $(id).value}[base];
   });
 });
 function ncRefresh(){ ncOptsSync(); if (nc.src) ncConvert(nc.src.base, nc.src.value, true); }
@@ -2015,10 +2141,17 @@ function nbMatches(d, q){
   return [d.mac, d.vendor, d.ifaces.join(' '), ...d.v4.map(a => a.ip), ...d.v6.map(a => a.ip)].some(x => x && String(x).toLowerCase().includes(t))
     || (f.length >= 2 && nbFlat(d.mac).includes(f));
 }
+/* IPv6 kind: short label on the chips (GUA global, ULA unique local, LL link-local) and sort order */
+function v6Kind(ip){
+  const s = parseInt(String(ip).split(':')[0] || '0', 16);
+  return (s & 0xe000) === 0x2000 ? ['GUA', 0, __('globale')] : (s & 0xfe00) === 0xfc00 ? ['ULA', 1, __('locale unica')] : (s & 0xffc0) === 0xfe80 ? ['LL', 2, 'link-local'] : ['', 3, __('altro')];
+}
+const v6Sort = list => list.slice().sort((a, b) => v6Kind(a.ip)[1] - v6Kind(b.ip)[1]);
+const v6Chip = a => { const k = v6Kind(a.ip); return esc(a.ip) + (k[0] ? '<em class="sc' + (k[1] === 0 ? ' g' : '') + '">' + k[0] + '</em>' : ''); };
 function nbChips(d){
-  const all = [...d.v4.map(a => [a, '']), ...d.v6.map(a => [a, ' v6'])];
+  const all = [...d.v4.map(a => [a, '']), ...v6Sort(d.v6).map(a => [a, ' v6'])];
   const shown = d.mac ? all : all.slice(0, NB_SHOWN);
-  return '<span class="nb-chips">' + shown.map(([a, c]) => '<span class="hx-src' + c + '" title="' + esc(a.scope || 'IPv4') + '">' + esc(a.ip) + '</span>').join('')
+  return '<span class="nb-chips">' + shown.map(([a, c]) => '<span class="hx-src' + c + '" title="' + esc(a.scope || 'IPv4') + '">' + (c ? v6Chip(a) : esc(a.ip)) + '</span>').join('')
     + (all.length > shown.length ? '<span class="nb-dim">+' + (all.length - shown.length) + '</span>' : '') + '</span>';
 }
 function nbDetail(d){
@@ -2028,7 +2161,7 @@ function nbDetail(d){
     + '<tr><td class="k">' + __('Produttore') + '</td><td class="v txt">' + esc(d.vendor || (d.random_mac ? __('MAC casuale (nessun produttore)') : '—')) + (d.vm ? __(' · scheda virtuale') : '') + '</td></tr>';
   html += '<tr><td class="k">' + __('Scheda') + '</td><td class="v txt">' + esc(d.ifaces.join(', ') || '—') + '</td></tr>';
   if (d.v4.length) html += '<tr><td class="k">IPv4 (' + d.v4.length + ')</td><td class="v">' + esc(d.v4.map(line).join('\n')) + '</td></tr>';
-  if (d.v6.length) html += '<tr><td class="k">IPv6 (' + d.v6.length + ')</td><td class="v">' + esc(d.v6.map(line).join('\n')) + '</td></tr>';
+  if (d.v6.length) html += '<tr><td class="k">IPv6 (' + d.v6.length + ')</td><td class="v">' + esc(v6Sort(d.v6).map(line).join('\n')) + '</td></tr>';
   html += '</tbody></table>';
   const ip = d.v4.length ? d.v4[0].ip : '';
   if (ip && d.mac) html += '<div class="row-act">'
@@ -2052,9 +2185,44 @@ function nbRows(data, q, open){
       + (o ? '<div class="lan-detail nb-detail">' + nbDetail(d) + '</div>' : '') + '</div>';
   }).join('');
 }
+/* "Questo PC" tab: addresses of this PC by adapter */
+const OWN_STATE = {preferred:['ok', __('in uso')], deprecated:['neutral', __('deprecato')], tentative:['warn', __('in verifica')], duplicate:['err', __('duplicato')], other:['neutral', __('altro')]};
+function ownKind(a){
+  if (!a.scope) return 'IPv4';
+  const k = v6Kind(a.ip);
+  return (k[0] ? k[0] + ' · ' : '') + a.scope;
+}
+function ownKindShort(a){
+  if (!a.scope) return 'IPv4';
+  return v6Kind(a.ip)[0] || 'IPv6';
+}
+function ownLife(a){
+  if (a.valid_s === null || a.valid_s === undefined) return esc(__('senza scadenza'));
+  const pref = a.preferred_s !== null && a.preferred_s !== undefined && a.preferred_s !== a.valid_s;
+  return esc(nbDur(a.valid_s)) + (pref ? '<span class="sub">' + esc(__('preferito {t}', {t: nbDur(a.preferred_s)})) + '</span>' : '');
+}
+function ownPane(d){
+  const own = d.own || [];
+  if (!own.length) return '<p class="note hx-top">' + __('Indirizzi di questo PC non disponibili.') + '</p>';
+  return own.map(i => '<div class="nb-own"><h4>' + esc(i.name) + (i.mac ? '<span class="mono">' + esc(i.mac) + '</span>' : '') + '</h4>'
+    + '<div class="nb-own-wrap"><table class="tbl hx-tbl"><thead><tr><th>' + __('Indirizzo') + '</th><th>' + __('Tipo') + '</th><th>' + __('Origine') + '</th><th>' + __('Stato') + '</th><th>' + __('Validità') + '</th></tr></thead><tbody>'
+    + [...i.v4, ...i.v6].map(a => '<tr><td class="m">' + esc(a.ip) + (a.temporary ? ' <span class="tag">' + __('temporaneo') + '</span>' : '') + '<span class="sub">' + esc(a.network) + '</span></td>'
+      + '<td class="m" title="' + esc(ownKind(a)) + '">' + esc(ownKindShort(a)) + (a.scope ? '<span class="sub">' + esc(a.scope) + '</span>' : '') + '</td><td>' + esc(a.origin)
+      + '</td><td>' + chkPill(OWN_STATE[a.state][0], OWN_STATE[a.state][1]) + '</td><td class="m">' + ownLife(a) + '</td></tr>').join('')
+    + '</tbody></table></div></div>').join('');
+}
+function ownText(d){
+  const out = [];
+  (d.own || []).forEach(i => {
+    out.push('  ' + i.name + (i.mac ? ' (' + i.mac + ')' : ''));
+    [...i.v4, ...i.v6].forEach(a => out.push('    ' + a.ip + '/' + a.prefix_len + '\t' + ownKind(a) + '\t' + a.origin + '\t' + OWN_STATE[a.state][1]));
+  });
+  return out;
+}
 function nbText(d){
   const out = [__('Vicini di questo PC, letti alle {t} ({n} dispositivi)', {t: new Date(d.at * 1000).toLocaleTimeString(LOC), n: d.n_devices}), '', __('Controlli')];
   d.checks.slice().sort((a, b) => CHK_RANK[a.status] - CHK_RANK[b.status]).forEach(c => out.push('  [' + c.status + '] ' + c.name + ': ' + c.detail));
+  out.push('', __('Questo PC'), ...ownText(d));
   out.push('', __('Router IPv6'));
   d.routers.forEach(r => out.push('  ' + r.addr + '\t' + r.mac + '\t' + r.vendor + '\t' + r.iface + '\t' + nbDur(r.lifetime_s)));
   out.push('', __('Prefissi IPv6'));
@@ -2083,8 +2251,8 @@ function neighRender(d){
         + esc(nbDur(p.valid_s)) + '</td><td class="m">' + esc(p.via.join('\n') || '—') + '</td></tr>').join('') + '</tbody></table>' : '');
   const tab = 'chk';
   return {status: nErr ? 'err' : nWarn ? 'warn' : 'ok', data: d, text: nbText(d),
-    html: summary + rtabs([['chk', __('Controlli'), checks.length], ['dev', __('Dispositivi'), d.n_devices], ['rt', __('Router e prefissi'), d.routers.length + d.prefixes.length]], tab)
-      + rpane('chk', tab, pChecks) + rpane('dev', tab, pDev) + rpane('rt', tab, pRt)};
+    html: summary + rtabs([['chk', __('Controlli'), checks.length], ['dev', __('Dispositivi'), d.n_devices], ['own', __('Questo PC'), (d.own || []).length], ['rt', __('Router e prefissi'), d.routers.length + d.prefixes.length]], tab)
+      + rpane('chk', tab, pChecks) + rpane('dev', tab, pDev) + rpane('own', tab, ownPane(d)) + rpane('rt', tab, pRt)};
 }
 tools.neigh = form => {
   const probe = $('neigh-probe').checked;
@@ -2641,7 +2809,7 @@ const snChip = (attr, key, label, on) => '<button type="button" class="chip' + (
 
 /* common request: host, port and credentials of the open tab */
 function snmpReq(){
-  const b = {host: val('snmp-host'), port: val('snmp-port')};
+  const b = {host: val('snmp-host'), port: val('snmp-port'), family: famGet('snmp')};
   if (tabState.snmp === 'v3') Object.assign(b, {version:'3', user:val('snmp-user'), sec_level:$('snmp-seclevel').value,
     auth_proto:$('snmp-authproto').value, auth_pass:$('snmp-authpass').value, priv_proto:$('snmp-privproto').value, priv_pass:$('snmp-privpass').value});
   else Object.assign(b, {version:$('snmp-ver').value, community:$('snmp-comm').value});

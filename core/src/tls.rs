@@ -48,6 +48,9 @@ pub struct TlsReq {
     /// Also tries the accepted versions and ciphers (dozens of connections).
     #[serde(default)]
     pub scan: bool,
+    /// Auto | IPv4 | IPv6 for the host name.
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 /// Events of the `ssl` command: `{"result":{..}}` as soon as the certificate has been read
@@ -612,11 +615,11 @@ pub async fn diagnose(target: &str) -> Vec<String> {
         Ok(h) => h,
         Err(e) => return vec![format!("Host non valido: {e}")],
     };
-    let ip = match net::resolve_v4(&host).await {
+    let ip = match net::resolve(&host, net::Family::Auto).await {
         Ok(ip) => ip,
         Err(e) => return vec![format!("Risoluzione di {host}: {e}")],
     };
-    let addr = SocketAddr::new(IpAddr::V4(ip), port);
+    let addr = SocketAddr::new(ip, port);
     out.push(format!("Destinazione: {host} ({addr})"));
     let inner = match platform_verifier(Arc::new(rustls::crypto::ring::default_provider())) {
         Ok(v) => v,
@@ -899,9 +902,9 @@ pub(crate) async fn run_with(
     };
     let system = inner.is_none();
     let work = async {
-        let ip = net::resolve_v4(&host).await?;
+        let ip = net::resolve(&host, req.family).await?;
         let target = Target {
-            addr: SocketAddr::new(IpAddr::V4(ip), port as u16),
+            addr: SocketAddr::new(ip, port as u16),
             proto,
         };
         let mut r = inspect_target(&name, &target, inner).await?;
@@ -1352,6 +1355,7 @@ mod tests {
 
     fn req(addr: SocketAddr, protocol: &str, scan: bool) -> TlsReq {
         TlsReq {
+            family: Default::default(),
             host: "127.0.0.1".into(),
             port: Some(addr.port() as u32),
             protocol: protocol.into(),

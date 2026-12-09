@@ -119,7 +119,7 @@ mod tests {
         let s = check_with(&TARGETS, |_| async {
             Echo {
                 status: Status::Unreachable,
-                from: Some(Ipv4Addr::new(192, 168, 7, 1)),
+                from: Some(Ipv4Addr::new(192, 168, 7, 1).into()),
                 rtt_ms: 1.0,
                 ttl: None,
             }

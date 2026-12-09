@@ -3,7 +3,7 @@
 
 use crate::{net, t, tf, util, Result};
 use serde::{Deserialize, Serialize};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use tokio::net::UdpSocket;
 
@@ -13,6 +13,9 @@ const NTP_UNIX_DELTA: f64 = 2_208_988_800.0;
 #[derive(Debug, Deserialize)]
 pub struct NtpReq {
     pub host: String,
+    /// Auto | IPv4 | IPv6 for the server name.
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -128,7 +131,12 @@ pub fn parse(host: &str, buf: &[u8], t1: f64, t4: f64) -> Result<NtpResult> {
 
 pub async fn query(host: &str, server: SocketAddr) -> Result<NtpResult> {
     let err = |e: std::io::Error| format!("NTP: {e}");
-    let sock = UdpSocket::bind("0.0.0.0:0").await.map_err(err)?;
+    let local = if server.is_ipv6() {
+        "[::]:0"
+    } else {
+        "0.0.0.0:0"
+    };
+    let sock = UdpSocket::bind(local).await.map_err(err)?;
     // Connected socket: the system drops packets not coming from the server's IP and port 123
     sock.connect(server).await.map_err(err)?;
     let t1 = util::now_unix();
@@ -158,8 +166,8 @@ pub async fn query(host: &str, server: SocketAddr) -> Result<NtpResult> {
 
 pub async fn run(req: NtpReq) -> Result<NtpResult> {
     let host = net::clean_host(&req.host)?;
-    let ip = net::resolve_v4(&host).await?;
-    query(&host, SocketAddr::new(IpAddr::V4(ip), 123)).await
+    let ip = net::resolve(&host, req.family).await?;
+    query(&host, SocketAddr::new(ip, 123)).await
 }
 
 #[cfg(test)]
@@ -193,6 +201,29 @@ mod tests {
         assert_eq!(r.precision, -23);
         assert!((r.offset_ms - 250.0).abs() < 20.0, "offset {}", r.offset_ms);
         assert!(r.delay_ms.abs() < 20.0);
+    }
+
+    /// The same exchange over IPv6 (loopback ::1), if the system has it.
+    #[tokio::test]
+    async fn server_di_prova_ipv6() {
+        let Ok(srv) = UdpSocket::bind("[::1]:0").await else {
+            return;
+        };
+        let addr = srv.local_addr().unwrap();
+        tokio::spawn(async move {
+            let mut buf = [0u8; 48];
+            let (_, from) = srv.recv_from(&mut buf).await.unwrap();
+            let now = util::now_unix();
+            let mut r = [0u8; 48];
+            r[0] = 0b00_100_100;
+            r[1] = 2;
+            r[24..32].copy_from_slice(&buf[40..48]);
+            put_ts(&mut r, 32, now);
+            put_ts(&mut r, 40, now);
+            srv.send_to(&r, from).await.unwrap();
+        });
+        let r = query("prova6", addr).await.unwrap();
+        assert_eq!(r.stratum, 2);
     }
 
     #[test]

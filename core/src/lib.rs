@@ -31,6 +31,7 @@ pub mod selftest;
 pub mod smtp;
 pub mod snmp;
 pub mod subnet;
+pub mod subnet6;
 pub mod sweep;
 pub mod tcp;
 pub mod tls;

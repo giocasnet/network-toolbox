@@ -1,7 +1,7 @@
 """UI test with simulated Tauri IPC (headless Chromium).
 Usage: python -E -P dev/ui-mock/ui_smoke.py [ui folder] [screenshot folder]
 (not -I: it excludes packages installed with --user, where Playwright lives)
-The expected version (2.7.0) must be updated at every release."""
+The expected version (2.8.0) must be updated at every release."""
 import sys, pathlib, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 
@@ -23,14 +23,14 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   core: { Channel, invoke: async (cmd, args) => {
   window.__calls.push([cmd, JSON.parse(JSON.stringify(args && args.req || {}))]);
   if (cmd === 'set_lang') { window.__lang = args.lang; return null; }
-  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.7.0', os:'windows'};
-  if (cmd === 'app_about') return {version:'2.7.0', arch:'x86_64', tauri:'2.9.3', webview:'142.0.3595.80', os:'Windows 11 24H2 (build 26100.2605)', repo:'https://github.com/giocasnet/network-toolbox'};
+  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.8.0', os:'windows'};
+  if (cmd === 'app_about') return {version:'2.8.0', arch:'x86_64', tauri:'2.9.3', webview:'142.0.3595.80', os:'Windows 11 24H2 (build 26100.2605)', repo:'https://github.com/giocasnet/network-toolbox'};
   // window.__upd = 'new' | 'err' | anything else (up to date)
   if (cmd === 'update_check') {
     if (window.__upd === 'err') throw 'GitHub non raggiungibile: timeout';
     return window.__upd === 'new'
-      ? {current:'2.7.0', latest:'2.8.0', newer:true, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0', published:'2026-12-20'}
-      : {current:'2.7.0', latest:'2.7.0', newer:false, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.7.0', published:'2026-12-02'};
+      ? {current:'2.8.0', latest:'2.9.0', newer:true, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.9.0', published:'2026-12-20'}
+      : {current:'2.8.0', latest:'2.8.0', newer:false, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0', published:'2026-12-02'};
   }
   if (cmd === 'open_url') { window.__opened = args.url; return null; }
   if (cmd === 'internet_check') return window.__online ? {online:true, target:'1.1.1.1', rtt_ms:12.3, local_ip:'172.16.7.42'} : {online:false, target:null, rtt_ms:null};
@@ -52,11 +52,16 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       await wait(60000);
       emit(ping ? 'Fermato prima della risposta al primo pacchetto.' : 'fermato prima della fine');
     } else {
-      meta = {ip:'198.51.100.1', name:h}; if (ch) ch.onmessage({meta});
+      meta = {ip: r.family === '6' ? '2001:db8:1::84' : '198.51.100.1', name:h}; if (ch) ch.onmessage({meta});
       if (ping && r.mtu) {
         ["Ricerca dell'MTU verso "+h+' (198.51.100.1) con "Non frammentare".',
          'Pacchetto da 60 byte (dati 32): risposta', 'Pacchetto da 1500 byte (dati 1472): risposta',
          'Pacchetto da 1501 byte (dati 1473): troppo grande', '', 'mtu=1500 (dati 1472 + 28 byte di intestazioni)'].forEach(emit);
+      } else if (r.family === '6' && h !== 'lento') {
+        // IPv6: ICMPv6 lines without TTL, hops by their IPv6 address
+        meta = {ip:'2001:db8:1::84', name:h};
+        (ping ? ['PING '+h+' (2001:db8:1::84) 32 bytes of data.', '40 bytes from srv01.corp.example (2001:db8:1::84): icmp_seq=1 time=0.512 ms', '40 bytes from srv01.corp.example (2001:db8:1::84): icmp_seq=2 time=0.488 ms', '', '--- '+h+' ping statistics ---', '2 packets transmitted, 2 received, 0% packet loss', 'rtt min/avg/max/mdev = 0.488/0.500/0.512/0.012 ms']
+              : ['traceroute to '+h+' (2001:db8:1::84), 30 hops max, 32 byte packets', ' 1  gw01.corp.example (2001:db8:1::1)  0.612 ms', ' 2  2001:db8:ffff::2  1.40 ms', ' 3  srv01.corp.example (2001:db8:1::84)  1.62 ms']).forEach(emit);
       } else if (h !== 'lento') {
         (ping ? ['PING '+h+' (198.51.100.1) 32 bytes of data.', '40 bytes from 198.51.100.1: icmp_seq=1 ttl=255 time=0.412 ms', '', '--- '+h+' ping statistics ---', '1 packets transmitted, 1 received, 0% packet loss', 'rtt min/avg/max/mdev = 0.412/0.412/0.412/0.000 ms']
               : ['traceroute to '+h+' (198.51.100.1), 30 hops max, 32 byte packets', ' 1  172.16.7.1  0.512 ms', ' 2  198.51.100.1  1.20 ms']).forEach(emit);
@@ -144,6 +149,12 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       routers:[{addr:'fe80::250:56ff:feaa:1', mac:'00:50:56:aa:00:01', vendor:'Esempio Networks', iface:'Ethernet', lifetime_s:1800, same_as_gateway:true}],
       prefixes:[{prefix:'2001:db8:1::/64', iface:'Ethernet', on_link:true, valid_s:86400, via:[]}],
       n_devices:5, n_v4:v4, n_v6:v6, unresolved:6, checks, probe: pr,
+      own:[{name:'Ethernet', mac:'3c:52:82:00:00:84', v4:[{ip:'172.16.1.84', prefix_len:24, network:'172.16.1.0/24', scope:'', origin:'DHCP', state:'preferred', valid_s:691200, preferred_s:691200, temporary:false}],
+        v6:[{ip:'2001:db8:1:0:1c2d:3e4f:5a6b:7c8d', prefix_len:64, network:'2001:db8:1::/64', scope:'globale', origin:'SLAAC', state:'preferred', valid_s:86400, preferred_s:14400, temporary:false},
+          {ip:'2001:db8:1:0:aaaa:bbbb:cccc:dddd', prefix_len:64, network:'2001:db8:1::/64', scope:'globale', origin:'SLAAC', state:'deprecated', valid_s:3600, preferred_s:0, temporary:true},
+          {ip:'fd00:12:34::84', prefix_len:64, network:'fd00:12:34::/64', scope:'locale unica', origin:'DHCPv6', state:'preferred', valid_s:null, preferred_s:null, temporary:false},
+          {ip:'fe80::1c2d:3e4f:5a6b:7c8d', prefix_len:64, network:'fe80::/64', scope:'link-local', origin:'link-local', state:'preferred', valid_s:null, preferred_s:null, temporary:false}]},
+        {name:'Wi-Fi', mac:'', v4:[], v6:[{ip:'fe80::9', prefix_len:64, network:'fe80::/64', scope:'link-local', origin:'link-local', state:'duplicate', valid_s:null, preferred_s:null, temporary:false}]}],
       csv:'MAC;Produttore;Famiglia;Indirizzo;Ambito;Stato;Scheda;Ruolo\r\n00:50:56:aa:00:01;Esempio Networks;IPv4;172.16.1.1;;reachable;Ethernet;gateway'};
   }
   // Local network, Bonjour and UPnP tabs: results of the multicast discovery
@@ -267,6 +278,46 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       is_private: /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(str(net)), version: 4, cidr: str(net) + '/' + p,
       subnets, sub_prefix: sp || undefined, sub_count: count};
   }
+  if (cmd === 'subnet6') {
+    // simplified IPv6 calculator (BigInt) to exercise the UI; the real logic and messages are in subnet6.rs
+    const r = args.req, parts = r.cidr.split(/[\s/]+/).filter(Boolean);
+    if (parts.length !== 2) throw 'Formato non valido. Usa: indirizzo/prefisso (es: 2001:db8:abcd::/48)';
+    const parse = t => { t = t.split('%')[0]; if (!/^[0-9a-f:]+$/i.test(t) || (t.match(/::/g) || []).length > 1) return null;
+      const [h, l] = t.includes('::') ? t.split('::') : [t, null];
+      const hs = h ? h.split(':') : [], ls = l === null ? [] : l ? l.split(':') : [];
+      const gs = l === null ? hs : hs.concat(Array(8 - hs.length - ls.length).fill('0'), ls);
+      if (gs.length !== 8 || gs.some(g => !/^[0-9a-f]{1,4}$/i.test(g))) return null;
+      return gs.reduce((n, g) => (n << 16n) | BigInt('0x' + g), 0n); };
+    const exp = n => n.toString(16).padStart(32, '0').match(/.{4}/g).join(':');
+    const str = n => { const gs = exp(n).split(':').map(g => g.replace(/^0+(?=.)/, ''));
+      let best = [-1, 0]; for (let i = 0; i < 8; i++) { let j = i; while (j < 8 && gs[j] === '0') j++; if (j - i > best[1] && j - i > 1) best = [i, j - i]; }
+      if (best[0] < 0) return gs.join(':');
+      return gs.slice(0, best[0]).join(':') + '::' + gs.slice(best[0] + best[1]).join(':'); };
+    const a = parse(parts[0]); if (a === null) throw 'Indirizzo IPv6 non valido: ' + parts[0];
+    const p = +parts[1]; if (!/^\d+$/.test(parts[1]) || p > 128) throw 'Prefisso non valido: ' + parts[1];
+    const size = 1n << BigInt(128 - p), net = a - a % size, last = net + size - 1n;
+    const sp = r.split === '' || r.split === undefined ? (p < 64 ? (Math.floor(p / 4) + 1) * 4 : 0) : +r.split;
+    if (sp && (sp <= p || sp > 128)) throw 'Suddivisione non valida: /' + sp;
+    const count = sp ? 1n << BigInt(sp - p) : 0n, subnets = [];
+    for (let i = 0n; i < (count < 256n ? count : 256n); i++) {
+      const s = 1n << BigInt(128 - sp), n = net + i * s;
+      subnets.push({cidr: str(n) + '/' + sp, first: str(n), last: str(n + s - 1n), total: s.toString(),
+        nets64: sp <= 64 ? (1n << BigInt(64 - sp)).toString() : undefined});
+    }
+    const nib = Math.ceil(p / 4), zones = [];
+    const zc = 2 ** (nib * 4 - p);
+    for (let i = 0; i < Math.min(zc, 8); i++) {
+      const v = net | (nib ? BigInt(i) << BigInt(128 - nib * 4) : 0n);
+      zones.push([...v.toString(16).padStart(32, '0').slice(0, nib)].reverse().concat('ip6.arpa').join('.'));
+    }
+    const doc = (net >> 96n) === 0x20010db8n;
+    return {version: 6, cidr: str(net) + '/' + p, network: str(net), expanded: exp(net), prefix: p,
+      netmask: str(((1n << 128n) - 1n) ^ (size - 1n)), first: str(net), last: str(last), host_ip: str(a),
+      total: size.toString(), host_bits: 128 - p, nets64: p <= 64 ? (1n << BigInt(64 - p)).toString() : undefined,
+      kind: doc ? 'Documentazione (RFC 3849)' : (net >> 125n) === 1n ? 'Globale unicast (pubblica)' : 'Unique local, ULA (privata, RFC 4193)',
+      global: !doc && (net >> 125n) === 1n, reverse_zones: zones, zone_count: zc,
+      subnets, sub_prefix: sp || undefined, sub_count: count.toString()};
+  }
   if (cmd === 'numconv') {
     // simplified conversion (BigInt) to exercise the UI; the real logic is in numconv.rs
     const r = args.req; let v;
@@ -275,10 +326,11 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       if (r.base === 'dec') v = BigInt(t.replace(/\./g, ''));
       else if (r.base === 'hex') v = BigInt('0x' + t.replace(/^0x/i, ''));
       else if (r.base === 'bin') v = BigInt('0b' + t.replace(/^0b/i, ''));
+      else if (r.base === 'ip6') { if (r.value.trim() !== '2001:db8::10') throw 0; v = 0x20010db8000000000000000000000010n; }
       else { const o = t.split('.').map(Number); if (o.length !== 4 || o.some(x => !(x >= 0 && x <= 255))) throw 0;
         v = BigInt(o[0]) * 16777216n + BigInt(o[1] * 65536 + o[2] * 256 + o[3]); }
     } catch(e) { throw 'Carattere non valido nell\'esadecimale'; }
-    const bits = r.width === 'free' ? Math.max(8, Math.ceil(v.toString(2).length / 8) * 8) : +r.width;
+    const bits = r.base === 'ip6' && r.width === 'free' ? 128 : r.width === 'free' ? Math.max(8, Math.ceil(v.toString(2).length / 8) * 8) : +r.width;
     v = v & ((1n << BigInt(bits)) - 1n);
     const raw = v.toString(2).padStart(bits, '0');
     const hex = v.toString(16).toUpperCase().padStart(bits / 4, '0').match(/../g).join(' ');
@@ -287,6 +339,7 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
       unsigned:v.toLocaleString('it-IT'), signed:r.width === 'free' ? null : sv.toLocaleString('it-IT'),
       bytes_le:hex.split(' ').reverse().join(' '), swapped:bits > 8 ? '1' : null,
       ipv4:bits === 32 ? [24, 16, 8, 0].map(s => Number((v >> BigInt(s)) & 255n)).join('.') : null,
+      ipv6:r.width === 'free' && bits <= 128 ? (v === 0x20010db8000000000000000000000010n ? '2001:db8::10' : '::' + v.toString(16)) : null,
       ascii:bits === 8 && v >= 32n && v < 127n ? '"' + String.fromCharCode(Number(v)) + '"' : null,
       ones:[...raw].filter(c => c === '1').length, msb:v ? v.toString(2).length - 1 : null, warning:null};
   }
@@ -862,7 +915,7 @@ with sync_playwright() as p:
         # startup: home screen, no menu item selected
         assert pg.locator('#view-home').is_visible(), 'home non visibile'
         assert pg.locator('.nav-item[aria-current]').count() == 0
-        assert pg.inner_text('#home-version') == '2.7.0'
+        assert pg.inner_text('#home-version') == '2.8.0'
         assert pg.get_attribute('.topbar .brand', 'title') == 'SRV01.corp.example · 172.16.7.42'
         assert pg.locator('#brand-host').count() == 0 and 'App desktop' not in pg.inner_text('.topbar')
         assert pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().height") == 40
@@ -878,7 +931,7 @@ with sync_playwright() as p:
         assert not any(c[0] in ('app_about', 'update_check') for c in pg.evaluate('window.__calls'))
         pg.click('#about-btn')
         assert pg.locator('#about').is_visible()
-        assert pg.inner_text('#ab-version') == '2.7.0' and pg.inner_text('#ab-build') == '2.7.0 (x64)'
+        assert pg.inner_text('#ab-version') == '2.8.0' and pg.inner_text('#ab-build') == '2.8.0 (x64)'
         assert pg.inner_text('#ab-os') == 'Windows 11 24H2 (build 26100.2605)' and pg.inner_text('#ab-webview') == '142.0.3595.80'
         assert pg.evaluate("document.activeElement.id") == 'ab-close'
         assert not any(c[0] == 'update_check' for c in pg.evaluate('window.__calls'))
@@ -887,20 +940,20 @@ with sync_playwright() as p:
         assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox'
         pg.click('#ab-upd')
         pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('ok')")
-        assert pg.inner_text('#ab-upd-msg') == 'Hai la versione più recente (2.7.0).'
+        assert pg.inner_text('#ab-upd-msg') == 'Hai la versione più recente (2.8.0).'
         pg.evaluate("window.__upd = 'new'"); pg.click('#ab-upd')
         pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('new')")
-        assert 'È disponibile la versione 2.8.0, pubblicata il 20 dicembre 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
+        assert 'È disponibile la versione 2.9.0, pubblicata il 20 dicembre 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
         pg.screenshot(path=str(OUT / f'about-nuova-{theme}.png'))
         pg.click('#ab-rel')
-        assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0'
+        assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox/releases/tag/v2.9.0'
         pg.evaluate("window.__upd = 'err'"); pg.click('#ab-upd')
         pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('err')")
         assert pg.inner_text('#ab-upd-msg') == 'GitHub non raggiungibile: timeout'
         pg.evaluate("window.__upd = ''")
         assert len([c for c in pg.evaluate('window.__calls') if c[0] == 'update_check']) == 3
         pg.click('#ab-copy')
-        assert pg.evaluate('window.__copied') == ('Network Toolbox: 2.7.0 (x64)\nTauri: 2.9.3\nWebView2: 142.0.3595.80\n'
+        assert pg.evaluate('window.__copied') == ('Network Toolbox: 2.8.0 (x64)\nTauri: 2.9.3\nWebView2: 142.0.3595.80\n'
                                                   'Sistema: Windows 11 24H2 (build 26100.2605)'), pg.evaluate('window.__copied')
         pg.keyboard.press('Escape')
         assert not pg.locator('#about').is_visible()
@@ -942,7 +995,7 @@ with sync_playwright() as p:
         assert pg.evaluate("""Promise.all(['home-map.webp', 'home-ground.webp'].map(u => new Promise(ok => {
           const i = new Image(); i.onload = () => ok(i.naturalWidth > 1000); i.onerror = () => ok(false); i.src = u; }))).then(r => r.every(Boolean))""")
         cr = pg.inner_text('.side-credits')
-        assert 'Versione 2.7.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
+        assert 'Versione 2.8.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
         for w, h in ((1000, 640), (1920, 1080), (1269, 700)):
             pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(100)
             home_layout(pg, theme)
@@ -975,7 +1028,7 @@ with sync_playwright() as p:
         pg.click(PB)
         pg.wait_for_selector('#res-ping .strip.ok')
         req = calls('ping_stream')[-1][1]
-        assert req['count'] == '100' and req['interval_ms'] == '1000' and req['timeout_ms'] == '2000', req
+        assert req['count'] == '100' and req['interval_ms'] == '1000' and req['timeout_ms'] == '2000' and req['family'] == 'auto', req
         assert pg.inner_text(PB) == 'Esegui ping' and not pg.is_disabled(PB) and box(PB) == idle_box
         pg.screenshot(path=str(OUT / f'ping-{theme}.png'))
         # size and "Do not fragment": default, preset, free value; menu = 6 presets + "Altro..."
@@ -996,7 +1049,7 @@ with sync_playwright() as p:
         pg.click('#ping-mtu')
         pg.wait_for_function("window.__calls.filter(c => c[0] === 'ping_stream').length >= 4"); pg.wait_for_selector('#res-ping .strip.ok:first-child')
         req = calls('ping_stream')[-1][1]
-        assert req['mtu'] is True and req['host'] == 'fw01' and 'size' not in req, req
+        assert req['mtu'] is True and req['host'] == 'fw01' and 'size' not in req and req['family'] == 'auto', req
         t = pg.locator('#res-ping .strip').first.inner_text()
         assert 'MTU del percorso' in t and '1500' in t and '1472' in t and 'troppo grande' in t, t
         pg.screenshot(path=str(OUT / f'ping-mtu-{theme}.png'))
@@ -1079,7 +1132,7 @@ with sync_playwright() as p:
         pg.wait_for_selector('#res-trace .strip.ok')
         assert pg.locator('#res-ping .strip').count() == 1
         req = calls('traceroute_stream')[-1][1]
-        assert req['max_hops'] == '15' and req['timeout_ms'] == '5000' and 'interval_ms' not in req, req
+        assert req['max_hops'] == '15' and req['timeout_ms'] == '5000' and 'interval_ms' not in req and req['family'] == 'auto', req
         assert pg.inner_text(TB) == 'Esegui traceroute' and not pg.is_disabled(TB)
         pg.screenshot(path=str(OUT / f'trace-{theme}.png'))
         # HTTP headers (tabs Controlli, Percorso, Cookie, CSP, Header)
@@ -1154,7 +1207,7 @@ with sync_playwright() as p:
         pg.fill('#ssl-host', 'srv01.corp.example'); pg.click(XB)
         pg.wait_for_selector('#res-ssl .strip.ok >> text=srv01.corp.example')
         req = calls('ssl')[-1][1]
-        assert req == {'host': 'srv01.corp.example', 'port': '443', 'protocol': 'auto', 'sni': '', 'scan': False}, req
+        assert req == {'host': 'srv01.corp.example', 'port': '443', 'protocol': 'auto', 'sni': '', 'scan': False, 'family': 'auto'}, req
         t = pg.inner_text(XS)
         assert 'Tutti superati' in t and '59 giorni' in t and 'Catena verificata' in t and 'TLS 1.3' in t, t
         assert xtabs() == ['Controlli10', 'Certificato', 'Catena3'], xtabs()
@@ -1176,7 +1229,7 @@ with sync_playwright() as p:
         pg.wait_for_selector(XS + '.hx-run')
         assert pg.inner_text(XB) == 'Ferma' and not pg.is_disabled(XB)
         req = calls('ssl')[-1][1]
-        assert req == {'host': 'www.example.com', 'port': '25', 'protocol': 'smtp', 'sni': 'mail.example.com', 'scan': True}, req
+        assert req == {'host': 'www.example.com', 'port': '25', 'protocol': 'smtp', 'sni': 'mail.example.com', 'scan': True, 'family': 'auto'}, req
         # during the scan the certificate is already there and the chosen tab stays open while it fills up
         assert 'Certificato intermedio' in pg.inner_text(XS + '[data-rpane="chk"]')
         xtab('pro')
@@ -1246,7 +1299,7 @@ with sync_playwright() as p:
         pg.fill('#dns-host', 'example.com'); pg.fill('#dns-servers', '1.1.1.1'); pg.click(DB)
         pg.wait_for_selector('#res-dns .strip.warn')
         req = calls('dns')[-1][1]
-        assert req == {'host': 'example.com', 'type': 'A', 'servers': ['', '1.1.1.1']}, req
+        assert req == {'host': 'example.com', 'type': 'A', 'servers': ['', '1.1.1.1'], 'family': 'auto'}, req
         t = pg.inner_text(DS)
         assert 'Le risposte non coincidono' in t and '203.0.113.99' in t and 'RA AD' in t, t
         assert pg.locator(DS + '.dx-flags').count() == 2
@@ -1384,7 +1437,7 @@ with sync_playwright() as p:
         pg.click(NB)
         pg.wait_for_selector('#res-snmp .strip.warn >> text=Dispositivo')
         assert len(calls('snmp_device')) == n_dev + 1 and not calls('snmp')
-        assert calls('snmp_device')[-1][1] == {'system': True, 'interfaces': True, 'neighbors': True, 'fdb': True, 'resources': True, 'printer': True, 'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'public'}
+        assert calls('snmp_device')[-1][1] == {'system': True, 'interfaces': True, 'neighbors': True, 'fdb': True, 'resources': True, 'printer': True, 'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'public', 'family': 'auto'}
         t = pg.inner_text(NS)
         assert all(x in t for x in ('sw-core01', '1 errore · 2 avvisi', '8 attive su 10', '41 giorni', 'Community predefinita', 'Protocollo in chiaro', 'Errori sulle porte')), t
         assert ntabs() == ['Controlli9', 'Sistema', 'Interfacce10', 'Vicini4', 'MAC e ARP61'], ntabs()
@@ -1416,7 +1469,7 @@ with sync_playwright() as p:
         assert pg.inner_text(IFP + '[data-snmon]') == 'Contatori dal vivo'
         pg.click(IFP + '[data-snmon]')
         mon_at_least(IFP, 10)
-        assert calls('snmp_monitor')[-1][1] == {'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'public'}
+        assert calls('snmp_monitor')[-1][1] == {'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'public', 'family': 'auto'}
         assert pg.inner_text(IFP + '[data-snmon]') == 'Ferma' and 'Dal vivo · ogni 5 s' in pg.inner_text(IFP + '.sn-live')
         r = row(14)
         assert r[3] == '6,8 Mb/s' and r[4] == '200 kb/s' and r[5].startswith('+') and r[5].endswith(')') and r[6].startswith('+'), r
@@ -1636,7 +1689,7 @@ with sync_playwright() as p:
         # any table of rows and columns, with filter and CSV
         pg.fill('#snmp-host', 'sw-core01.corp.example'); pg.click(NB)
         pg.wait_for_selector('#res-snmp .strip.ok >> text=SNMP Tabella')
-        assert calls('snmp')[-1][1] == {'oid': 'hrStorageTable', 'mode': 'table', 'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'una-community-lunga'}
+        assert calls('snmp')[-1][1] == {'oid': 'hrStorageTable', 'mode': 'table', 'host': 'sw-core01.corp.example', 'port': '', 'version': '2c', 'community': 'una-community-lunga', 'family': 'auto'}
         assert pg.eval_on_selector_all(NS + 'thead th', 't => t.map(x => x.textContent)') == ['Indice', 'hrStorageType', 'hrStorageDescr', 'hrStorageAllocationUnits', 'hrStorageSize', 'hrStorageUsed']
         assert pg.get_attribute(NS + 'thead th:nth-child(2)', 'title') == '1.3.6.1.2.1.25.2.3.1.2'
         assert pg.eval_on_selector_all(NS + 'thead th', 't => t.map(x => x.classList.contains("num"))') == [False, False, False, True, True, True]
@@ -1935,7 +1988,7 @@ with sync_playwright() as p:
         sm = pg.inner_text('#res-neigh .strip .summary')
         assert '5 dispositivi' in sm and '9 IPv4' in sm and '1 router IPv6' in sm and 'primo aggiornamento' in sm, sm
         tabs = pg.eval_on_selector_all('#res-neigh .rtabs button', 'b => b.map(x => x.textContent)')
-        assert tabs == ['Controlli5', 'Dispositivi5', 'Router e prefissi2'], tabs
+        assert tabs == ['Controlli5', 'Dispositivi5', 'Questo PC2', 'Router e prefissi2'], tabs
         pills = pg.eval_on_selector_all('#res-neigh [data-rpane="chk"] tbody tr', 'r => r.map(x => x.children[0].textContent + "|" + x.children[2].textContent)')
         assert pills[0].endswith('MAC con molti indirizzi IPv4') and pills[0].startswith('!'), pills
         assert pills[-1].startswith('✓'), pills        # in severity order: ok last
@@ -1946,6 +1999,9 @@ with sync_playwright() as p:
         assert rows[0] == '00:50:56:aa:00:01' and rows[-1] == '-' and len(rows) == 6, rows
         first = pg.inner_text('#res-neigh .nb-row >> nth=0')
         assert 'Gateway' in first and 'Router IPv6' in first and '172.16.1.1' in first and '2001:db8:1::1' in first, first
+        # IPv6 chips: global first, with the kind label
+        chips = pg.eval_on_selector_all('#res-neigh .nb-row >> nth=0 >> .hx-src.v6', 'c => c.map(x => x.textContent)')
+        assert chips == ['2001:db8:1::1GUA', 'fe80::250:56ff:feaa:1LL'], chips
         last = pg.inner_text('#res-neigh .nb-row >> nth=5')
         assert 'Indirizzi non risolti' in last and '+2' in last and '172.16.1.103' not in last, last
         pg.click('#res-neigh .nb-row >> nth=2 >> .lan-main')
@@ -1966,6 +2022,17 @@ with sync_playwright() as p:
         pg.set_viewport_size({'width': 1269, 'height': 1300})
         pg.screenshot(path=str(OUT / f'neigh-dispositivi-{theme}.png'))
         pg.set_viewport_size({'width': 1269, 'height': 860})
+        pg.click('#res-neigh .rtabs [data-rtab="own"]')
+        own = pg.inner_text('#res-neigh [data-rpane="own"]')
+        assert 'Ethernet' in own and '3c:52:82:00:00:84' in own and '2001:db8:1::/64' in own and 'GUA\nglobale' in own and 'ULA\nlocale unica' in own, own
+        kinds = pg.eval_on_selector_all('#res-neigh [data-rpane="own"] tbody td[title]', 'r => r.map(x => x.title)')
+        assert 'GUA · globale' in kinds and 'ULA · locale unica' in kinds and 'IPv4' in kinds, kinds
+        assert 'SLAAC' in own and 'DHCPv6' in own and 'deprecato' in own and 'temporaneo' in own and 'duplicato' in own and 'preferito 4 h' in own, own
+        rows = pg.eval_on_selector_all('#res-neigh [data-rpane="own"] .nb-own >> nth=0 >> tbody tr', 'r => r.map(x => x.children[0].firstChild.textContent)')
+        assert rows[0] == '172.16.1.84' and rows[1].startswith('2001:db8:1:0:1c2d') and rows[-1].startswith('fe80::'), rows
+        pg.set_viewport_size({'width': 1269, 'height': 1100})
+        pg.screenshot(path=str(OUT / f'neigh-questo-pc-{theme}.png'))
+        pg.set_viewport_size({'width': 1269, 'height': 860})
         pg.click('#res-neigh .rtabs [data-rtab="rt"]')
         rt = pg.inner_text('#res-neigh [data-rpane="rt"]')
         assert 'fe80::250:56ff:feaa:1' in rt and 'come il gateway IPv4' in rt and '30 min' in rt and '2001:db8:1::/64' in rt and '1 g' in rt, rt
@@ -1973,6 +2040,7 @@ with sync_playwright() as p:
         pg.click('#res-neigh .strip-copy')
         pg.wait_for_function('window.__copied !== undefined && window.__copied.startsWith("Vicini di questo PC")')
         cp = pg.evaluate('window.__copied')
+        assert 'Questo PC' in cp and '2001:db8:1:0:1c2d:3e4f:5a6b:7c8d/64' in cp
         assert 'Router IPv6' in cp and 'Prefissi IPv6' in cp and 'MAC;Produttore;' in cp and '[warn] MAC con molti' in cp, cp
         # second refresh, with the echo to ff02::1: the comparison reports the MAC change
         pg.check('#neigh-probe')
@@ -2166,6 +2234,71 @@ with sync_playwright() as p:
         # empty field: line cleared, list back to "Automatica"
         pg.fill('#subnet-cidr', '')
         assert pg.inner_text('#subnet-live') == '' and pg.input_value('#subnet-split') == ''
+        # IPv6: selector in the heading, texts, chips and command of the version
+        assert pg.get_attribute('#subnet-ver [data-v="4"]', 'aria-selected') == 'true'
+        assert pg.locator('#subnet-pfx6').is_hidden() and pg.locator('#view-subnet .lede[data-ver="6"]').is_hidden()
+        pg.click('#subnet-ver [data-v="6"]')
+        assert pg.get_attribute('#view-subnet', 'data-ver') == '6'
+        assert pg.locator('#subnet-pfx').is_hidden() and pg.locator('#subnet-pfx6 .chip').count() == 13
+        assert 'IPv6' in pg.inner_text('#view-subnet .view-head') and pg.inner_text('label[for="subnet-cidr"]') == 'Rete (prefisso)'
+        assert pg.inner_text('#subnet-split option') == 'Automatica (multiplo di 4)'
+        hb = pg.evaluate("[document.getElementById('subnet-ver').getBoundingClientRect(), document.querySelector('#view-subnet h1').getBoundingClientRect()].map(r => [r.top, r.right])")
+        assert hb[0][1] > 1000 and abs(hb[0][0] - hb[1][0]) < 20, hb
+        pg.fill('#subnet-cidr', '2001:db8:abcd::')
+        pg.wait_for_selector('#subnet-live .hint')
+        assert '2001:db8:abcd::/64' in pg.inner_text('#subnet-live')
+        pg.click('#subnet-pfx6 .chip:text-is("/48")')
+        pg.wait_for_selector('#subnet-live .ok')
+        live = pg.inner_text('#subnet-live')
+        assert '2<sup>80</sup>' in pg.inner_html('#subnet-live')
+        for t in ('2001:db8:abcd::/48', '280 indirizzi', '65.536 reti /64', '2001:db8:abcd:: – 2001:db8:abcd:ffff:ffff:ffff:ffff:ffff'):
+            assert t in live, (t, live)
+        assert [c for c in pg.evaluate('window.__calls') if c[0] == 'subnet6'][-1][1] == {'cidr': '2001:db8:abcd::/48', 'split': '0'}
+        assert pg.inner_text('#subnet-pfx6 .chip.on') == '/48' and pg.input_value('#subnet-split') == '52'
+        opts = pg.evaluate("[...document.querySelectorAll('#subnet-split option')].map(o => o.textContent)")
+        assert opts[0] == 'Nessuna' and '/52 — 16 reti da 4096 /64' in opts and '/64 — 65.536 reti /64' in opts, opts
+        assert '/128 — 1.208.925.819.614.629.174.706.176 indirizzi singoli' in opts and '/57 — 512 reti da 128 /64' not in opts, opts
+        pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 5 && !document.querySelector('#res-subnet .strip.run')")
+        strip = pg.locator('#res-subnet .strip').first
+        txt = strip.inner_text()
+        assert '(2<sup>80</sup>)' in strip.inner_html()
+        for t in ('1.208.925.819.614.629.174.706.176 (280)', '2001:0db8:abcd:0000:0000:0000:0000:0000', 'ffff:ffff:ffff::',
+                  'd.c.b.a.8.b.d.0.1.0.0.2.ip6.arpa', 'Documentazione (RFC 3849)', 'Struttura dei 128 bit', 'Rete: 48 bit', 'Host: 80 bit',
+                  'Suddivisione in /52 (16 reti)', '2001:db8:abcd:f000::/52', '2001:db8:abcd:ffff:ffff:ffff:ffff:ffff'):
+            assert t in txt, (t, txt)
+        assert strip.locator('.tbl.subs tbody tr').count() == 16 and strip.locator('.kv-item.wide').count() >= 5
+        assert strip.locator('.v6-addr .n').inner_text() == '2001:0db8:abcd'
+        strip.locator('.strip-copy').click(); pg.wait_for_timeout(50)
+        cp = pg.evaluate('window.__copied')
+        assert 'Indirizzi totali: 1.208.925.819.614.629.174.706.176 (2^80)' in cp and '2001:db8:abcd:f000::/52' in cp, cp
+        assert abs(pg.evaluate("document.querySelector('#res-subnet .v6-bar .n').getBoundingClientRect().width / document.querySelector('#res-subnet .v6-bar').getBoundingClientRect().width") - 0.375) < 0.01
+        pg.set_viewport_size({'width': 1269, 'height': 1500})
+        pg.evaluate("document.querySelector('main').scrollTop = 0"); pg.wait_for_timeout(450)
+        pg.screenshot(path=str(OUT / f'subnet-ipv6-{theme}.png'))
+        pg.set_viewport_size({'width': 1269, 'height': 860})
+        # beyond /64: addresses instead of /64 networks; several reverse zones
+        pg.fill('#subnet-cidr', '2001:db8::/50'); pg.wait_for_function("document.querySelector('#subnet-live .ok')?.textContent.includes('2001:db8::/50')")
+        pg.select_option('#subnet-split', '0'); pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 6 && !document.querySelector('#res-subnet .strip.run')")
+        txt = pg.locator('#res-subnet .strip').first.inner_text()
+        assert 'Zone inverse (PTR)' in txt and '3.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa' in txt, txt
+        pg.fill('#subnet-cidr', '2001:db8::/120'); pg.wait_for_function("document.querySelector('#subnet-live .ok')?.textContent.includes('2001:db8::/120')")
+        assert pg.input_value('#subnet-split') == '0'
+        pg.select_option('#subnet-split', '126'); pg.click('#subnet-btn')
+        pg.wait_for_function("document.querySelectorAll('#res-subnet .strip').length === 6 && !document.querySelector('#res-subnet .strip.run') && document.querySelector('#res-subnet .strip').innerText.includes('/126')")
+        strip = pg.locator('#res-subnet .strip').first
+        assert 'Indirizzi' in strip.locator('.tbl.subs thead').inner_text() and strip.locator('.tbl.subs tbody tr').count() == 64
+        # an IPv4 address switches back to IPv4 (and the choice is kept across reloads)
+        pg.fill('#subnet-cidr', '192.0.2.0/24'); pg.wait_for_function("document.querySelector('#subnet-live .ok')?.textContent.includes('192.0.2.0/24')")
+        assert pg.get_attribute('#view-subnet', 'data-ver') == '4' and 'maschera 255.255.255.0' in pg.inner_text('#subnet-live')
+        pg.fill('#subnet-cidr', 'fd00::/8'); pg.wait_for_function("document.querySelector('#subnet-live .ok')?.textContent.includes('fd00::/8')")
+        assert pg.get_attribute('#view-subnet', 'data-ver') == '6'
+        pg.fill('#subnet-cidr', '2001:db8::/129')
+        pg.wait_for_selector('#subnet-cidr[aria-invalid="true"]')
+        assert pg.is_disabled('#subnet-btn')
+        pg.click('#subnet-ver [data-v="4"]'); pg.fill('#subnet-cidr', '')
+        assert pg.evaluate("localStorage.getItem('ntb-subnet-ver')") == '"4"'
         # number converter
         pg.click('.nav-item[data-view="numconv"]')
         assert pg.locator('#view-numconv').is_visible()
@@ -2209,6 +2342,14 @@ with sync_playwright() as p:
         # on leaving the field the value takes the normalised form
         pg.fill('#nc-hex', 'c0a8'); pg.wait_for_function("document.getElementById('nc-dec').value === '49320'")
         pg.focus('#nc-dec'); assert pg.input_value('#nc-hex') == 'C0 A8'
+        # IPv6 only with free width
+        assert pg.locator('#nc-ip6').is_visible()
+        pg.fill('#nc-ip6', '2001:db8::10')
+        pg.wait_for_function("document.getElementById('nc-hex').value.startsWith('20 01 0D B8')")
+        assert pg.locator('#nc-bits .nc-bit').count() == 128 and 'IPv6' in pg.inner_text('#nc-info')
+        pg.click('#nc-width [data-w="32"]')
+        assert pg.locator('#nc-ip6').is_hidden() and pg.locator('#nc-ip').is_visible()
+        pg.click('#nc-width [data-w="free"]')
         # UUID generator
         pg.click('.nav-item[data-view="uuid"]')
         assert pg.get_attribute('#view-uuid [data-tab="v4"]', 'aria-selected') == 'true'
@@ -2411,7 +2552,9 @@ with sync_playwright() as p:
         assert 'theme' in pg.inner_text('#theme-btn') and 'Tema' not in pg.inner_text('.topbar')
         assert 'Diagnostics' in pg.inner_text('.sidebar') and 'Diagnostica' not in pg.inner_text('.sidebar')
         assert pg.inner_text('.nav-item[data-view="sweep"]').strip() == 'Subnet scan'
-        assert pg.inner_text('label[for="subnet-cidr"]') == 'Network (prefix or mask)'
+        assert pg.text_content('label[for="subnet-cidr"] [data-ver="4"]') == 'Network (prefix or mask)'
+        assert pg.text_content('label[for="subnet-cidr"] [data-ver="6"]') == 'Network (prefix)'
+        assert pg.text_content('#view-subnet .lede[data-ver="6"]').startswith('Calculates network, address range, reverse zone')
         assert pg.inner_text('label[for="subnet-split"]') == 'Split into'
         assert pg.inner_text('#subnet-split option') == 'Automatic (prefix + 2)'
         pg.screenshot(path=str(OUT / f'lang-en-{other}.png'))
@@ -2443,7 +2586,7 @@ with sync_playwright() as p:
     assert not any(s in ab for s in ('Versione', 'Sistema', 'Aggiornamenti', 'Chiudi')), ab
     pg.evaluate("window.__upd = 'new'"); pg.click('#ab-upd')
     pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('new')")
-    assert 'Version 2.8.0 is available, published on 20 December 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
+    assert 'Version 2.9.0 is available, published on 20 December 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
     assert pg.inner_text('#ab-rel') == 'Open the release page'
     pg.screenshot(path=str(OUT / 'about-en.png'))
     pg.close()
@@ -2454,6 +2597,117 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_timeout(300)
     assert pg.get_attribute('html', 'lang') == 'it' and pg.evaluate('window.__lang') == 'it'
     assert pg.evaluate("localStorage.getItem('ntb-lang')") == 'it'
+    pg.close()
+    # "Come funziona" panel: under every tool except home, open at first start, the state is stored per tool
+    pg = b.new_page(viewport={'width': 1269, 'height': 860})
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.add_init_script(MOCK + IT)
+    pg.goto(URL); pg.wait_for_timeout(300)
+    views = pg.evaluate("[...document.querySelectorAll('section.view')].map(s => s.id.slice(5))")
+    guides = pg.evaluate("[...document.querySelectorAll('section.view .guide')].map(g => g.closest('section').id.slice(5))")
+    assert 'home' not in guides and sorted(guides) == sorted(v for v in views if v != 'home') and len(guides) == 21, guides
+    assert pg.locator('#view-home .guide').count() == 0
+    # each panel is the last block of its view (after the results, where the view has them)
+    assert pg.evaluate("[...document.querySelectorAll('.guide')].every(g => g === g.parentElement.lastElementChild && (!g.parentElement.querySelector(':scope > .results') || g.previousElementSibling.classList.contains('results')))")
+    assert pg.evaluate("[...document.querySelectorAll('.guide-head')].every(h => h.getAttribute('aria-expanded') === 'true')")
+    assert pg.evaluate("[...document.querySelectorAll('.guide-body')].every(b => !b.hidden && b.querySelectorAll('.guide-card').length >= 2 && b.querySelectorAll('.guide-tips li').length >= 1)")
+    pg.click('.nav-item[data-view="ping"]')
+    assert pg.locator('#view-ping .guide-body').is_visible() and 'Come funziona' in pg.inner_text('#view-ping .guide-head')
+    assert 'RTT' in pg.inner_text('#view-ping .guide-body')
+    pg.click('#view-ping .guide-head')
+    assert pg.locator('#view-ping .guide-body').is_hidden() and pg.get_attribute('#view-ping .guide-head', 'aria-expanded') == 'false'
+    assert pg.evaluate("localStorage.getItem('ntb-guide-ping')") == 'false'
+    pg.reload(); pg.wait_for_timeout(300)
+    assert pg.get_attribute('#view-ping .guide-head', 'aria-expanded') == 'false' and pg.evaluate("document.getElementById('guide-ping').hidden")
+    assert pg.get_attribute('#view-trace .guide-head', 'aria-expanded') == 'true' and not pg.evaluate("document.getElementById('guide-trace').hidden")
+    pg.click('.nav-item[data-view="ping"]'); pg.click('#view-ping .guide-head')
+    assert pg.locator('#view-ping .guide-body').is_visible() and pg.evaluate("localStorage.getItem('ntb-guide-ping')") == 'true'
+    # Subnet: the IPv4 | IPv6 selector picks the cards and tips shown
+    pg.click('.nav-item[data-view="subnet"]')
+    vis = lambda: pg.evaluate("[...document.querySelectorAll('#view-subnet .guide h3, #view-subnet .guide li')].filter(e => e.offsetParent).map(e => e.textContent)")
+    v4 = vis()
+    assert 'Broadcast' in v4 and 'Wildcard' in v4 and 'Niente broadcast' not in v4 and not any('/127' in t for t in v4), v4
+    assert pg.inner_text('#view-subnet .guide-fam:visible') == 'IPV4'
+    pg.click('#subnet-ver [data-v="6"]')
+    v6 = vis()
+    assert 'Niente broadcast' in v6 and 'La LAN è una /64' in v6 and 'Wildcard' not in v6 and any('/127' in t for t in v6), v6
+    pg.set_viewport_size({'width': 1269, 'height': 1300})
+    pg.evaluate("document.querySelector('#view-subnet .guide').scrollIntoView()"); pg.wait_for_timeout(200)
+    pg.screenshot(path=str(OUT / 'guide-subnet-ipv6.png'))
+    pg.click('#subnet-ver [data-v="4"]')
+    pg.close()
+    # Auto | IPv4 | IPv6 in the tools that resolve a name: Auto at first start, choice stored per tool and sent as "family"
+    pg = b.new_page(viewport={'width': 1269, 'height': 860})
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.add_init_script(MOCK + IT)
+    pg.goto(URL); pg.wait_for_timeout(300)
+    FAM = ['ping', 'trace', 'dns', 'portscan', 'whois', 'blacklist', 'headers', 'ssl', 'smtp', 'snmp', 'ntp']
+    got = pg.evaluate("[...document.querySelectorAll('.fam-pick')].map(g => [g.closest('section').id.slice(5), g.dataset.famFor, [...g.querySelectorAll('[aria-checked=true]')].map(b => b.dataset.f).join()])")
+    assert sorted(x[0] for x in got) == sorted(FAM) and all(x[0] == x[1] and x[2] == 'auto' for x in got), got
+    assert pg.evaluate("[...document.querySelectorAll('.fam-pick')].every(g => g.closest('.view-head'))")
+    pg.click('.nav-item[data-view="portscan"]')
+    pg.click('[data-fam-for="portscan"] [data-f="6"]')
+    assert pg.get_attribute('[data-fam-for="portscan"] [data-f="6"]', 'aria-checked') == 'true'
+    assert pg.get_attribute('[data-fam-for="portscan"] [data-f="auto"]', 'aria-checked') == 'false'
+    # the selector does not cover the title or the description
+    hb, lb = pg.evaluate("[document.querySelector('#view-portscan .fam-pick').getBoundingClientRect(), document.querySelector('#view-portscan .lede').getBoundingClientRect()].map(r => [r.left, r.right])")
+    assert lb[1] <= hb[0], (lb, hb)
+    pg.screenshot(path=str(OUT / 'family-portscan.png'))
+    pg.fill('#scan-host', '2001:db8::5'); pg.click('#view-portscan button[type=submit]')
+    pg.wait_for_function("window.__calls.some(c => c[0] === 'portscan')")
+    req = [c for c in pg.evaluate('window.__calls') if c[0] == 'portscan'][-1][1]
+    assert req['family'] == '6' and req['host'] == '2001:db8::5', req
+    assert pg.evaluate("localStorage.getItem('ntb-fam-portscan')") == '"6"' and pg.evaluate("localStorage.getItem('ntb-fam-dns')") is None
+    pg.click('.nav-item[data-view="ssl"]')
+    pg.click('[data-fam-for="ssl"] [data-f="4"]'); pg.fill('#ssl-host', '2001:db8::443')
+    pg.click('#view-ssl button[type=submit]')
+    pg.wait_for_function("window.__calls.some(c => c[0] === 'ssl')")
+    req = [c for c in pg.evaluate('window.__calls') if c[0] == 'ssl'][-1][1]
+    assert req['family'] == '4', req
+    assert '[2001:db8::443]:443' in pg.inner_text('#res-ssl .strip:first-child'), pg.inner_text('#res-ssl .strip:first-child')
+    pg.reload(); pg.wait_for_timeout(300)
+    assert pg.get_attribute('[data-fam-for="portscan"] [data-f="6"]', 'aria-checked') == 'true'
+    assert pg.get_attribute('[data-fam-for="ssl"] [data-f="4"]', 'aria-checked') == 'true'
+    assert pg.get_attribute('[data-fam-for="ntp"] [data-f="auto"]', 'aria-checked') == 'true'
+    # Ping and Traceroute over IPv6
+    pg.click('.nav-item[data-view="ping"]')
+    pg.click('[data-fam-for="ping"] [data-f="6"]'); pg.fill('#ping-host', 'srv01'); pg.click('#view-ping button[type=submit]')
+    pg.wait_for_selector('#res-ping .strip.ok')
+    req = [c for c in pg.evaluate('window.__calls') if c[0].startswith('ping')][-1][1]
+    assert req['family'] == '6', req
+    t = pg.inner_text('#res-ping .strip:first-child')
+    assert '2001:db8:1::84' in t and 'ttl=' not in t and 'srv01.corp.example' in t, t
+    pg.wait_for_timeout(600)
+    pg.screenshot(path=str(OUT / 'ping-ipv6.png'))
+    pg.click('.nav-item[data-view="trace"]')
+    pg.click('[data-fam-for="trace"] [data-f="6"]'); pg.fill('#trace-host', 'srv01'); pg.click('#view-trace button[type=submit]')
+    pg.wait_for_selector('#res-trace .strip.ok')
+    req = [c for c in pg.evaluate('window.__calls') if c[0].startswith('traceroute')][-1][1]
+    assert req['family'] == '6', req
+    assert '3 salti' in pg.inner_text('#res-trace .strip:first-child')
+    pg.wait_for_timeout(600)
+    pg.screenshot(path=str(OUT / 'trace-ipv6.png'))
+    # IPv6 card and tip in the "Come funziona" panel of every tool with the selector
+    for v in FAM:
+        g = pg.text_content(f'#view-{v} .guide-body')
+        assert 'IPv6' in g, v
+    pg.close()
+    # in English no Italian text in the panels (every text node is a translation)
+    pg = b.new_page(viewport={'width': 1269, 'height': 860})
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.add_init_script(MOCK + "localStorage.setItem('ntb-lang', 'en');")
+    pg.goto(URL); pg.wait_for_timeout(300)
+    left = pg.evaluate("""(() => { const out = [], w = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.nodeValue.trim();
+        if (t && n.parentElement.closest('.guide') && window.NTB_EN[t] !== undefined && window.NTB_EN[t] !== t) out.push(t); }
+      return out; })()""")
+    assert not left, left
+    assert pg.text_content('#view-ping .guide-head').count('How it works') == 1 and 'Practical tips' in pg.text_content('#view-ping .guide-tips')
+    assert 'Round-trip time' in pg.text_content('#view-ping .guide-body')
+    assert pg.get_attribute('[data-fam-for="ntp"]', 'aria-label') == 'Address family'
+    assert pg.get_attribute('[data-fam-for="ntp"] [data-f="auto"]', 'title') == 'IPv4 if the name has one, otherwise IPv6'
+    pg.click('.nav-item[data-view="blacklist"]')
+    pg.screenshot(path=str(OUT / 'family-blacklist-en.png'))
     pg.close()
     # clock with simulated time: 24 h, ticking seconds, date changing at midnight
     pg = b.new_page(viewport={'width': 1269, 'height': 860})

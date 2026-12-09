@@ -26,6 +26,9 @@ pub struct PortReq {
     pub host: String,
     #[serde(default)]
     pub ports: Option<String>,
+    /// Auto | IPv4 | IPv6 for the host name.
+    #[serde(default, deserialize_with = "net::family")]
+    pub family: net::Family,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -199,7 +202,7 @@ where
         .unwrap_or(DEFAULT_PORTS);
     let ports = parse_ports(raw)?;
     let total = ports.len();
-    let Some(ip) = stop.race(net::resolve_v4(&host)).await else {
+    let Some(ip) = stop.race(net::resolve(&host, req.family)).await else {
         return Ok(PortResponse {
             host,
             ip: String::new(),
@@ -208,7 +211,7 @@ where
             stopped: true,
         });
     };
-    let ip = IpAddr::V4(ip?);
+    let ip: IpAddr = ip?;
     let emit = Arc::new(emit);
     emit(PortEvent::Start(PortStart {
         host: host.clone(),
@@ -359,6 +362,7 @@ mod tests {
         let (ev, emit) = collector();
         let r = run(
             PortReq {
+                family: Default::default(),
                 host: "127.0.0.1".into(),
                 ports: Some(format!("{port},{closed}")),
             },
@@ -396,6 +400,7 @@ mod tests {
         let (ev, emit) = collector();
         let r = run(
             PortReq {
+                family: Default::default(),
                 host: "127.0.0.1".into(),
                 ports: Some("1-200".into()),
             },
@@ -426,6 +431,7 @@ mod tests {
         let (r, _) = tokio::join!(
             run(
                 PortReq {
+                    family: Default::default(),
                     host: "127.0.0.1".into(),
                     ports: Some(port.to_string()),
                 },

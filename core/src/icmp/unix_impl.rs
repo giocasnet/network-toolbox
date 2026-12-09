@@ -2,14 +2,26 @@
 
 use super::{Echo, EchoOpts, Status};
 use std::collections::HashMap;
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::process::Command;
 use std::time::Instant;
 
 pub fn echo_blocking(dest: Ipv4Addr, o: EchoOpts, timeout_ms: u32) -> Echo {
+    run_ping(&dest.to_string(), false, o, timeout_ms)
+}
+
+/// IPv6: `ping -6`, hop limit with `-t`, never "Do not fragment".
+pub fn echo6_blocking(dest: Ipv6Addr, o: EchoOpts, timeout_ms: u32) -> Echo {
+    run_ping(&dest.to_string(), true, o, timeout_ms)
+}
+
+fn run_ping(dest: &str, v6: bool, o: EchoOpts, timeout_ms: u32) -> Echo {
     let secs = timeout_ms.div_ceil(1000).max(1).to_string();
     let t0 = Instant::now();
     let mut cmd = Command::new("ping");
+    if v6 {
+        cmd.arg("-6");
+    }
     cmd.args([
         "-n",
         "-c",
@@ -21,10 +33,10 @@ pub fn echo_blocking(dest: Ipv4Addr, o: EchoOpts, timeout_ms: u32) -> Echo {
         "-s",
         &o.size.to_string(),
     ]);
-    if o.dont_fragment {
+    if o.dont_fragment && !v6 {
         cmd.args(["-M", "do"]);
     }
-    let out = cmd.arg(dest.to_string()).output();
+    let out = cmd.arg(dest).output();
     let elapsed = t0.elapsed().as_secs_f64() * 1000.0;
     match out {
         Ok(o) => {
@@ -54,7 +66,8 @@ pub(crate) fn parse_ping(out: &str, elapsed_ms: f64) -> Echo {
             };
         }
         if let Some(rest) = line.split(" bytes from ").nth(1) {
-            let from = rest.split(':').next().and_then(|s| s.trim().parse().ok());
+            // "addr: icmp_seq=..." (an IPv6 address contains ':' itself)
+            let from = rest.split(": ").next().and_then(|s| s.trim().parse().ok());
             let ttl = field(line, "ttl=").and_then(|v| v.parse().ok());
             let rtt = field(line, "time=")
                 .and_then(|v| v.parse().ok())
@@ -71,7 +84,8 @@ pub(crate) fn parse_ping(out: &str, elapsed_ms: f64) -> Echo {
                 .split_whitespace()
                 .next()
                 .and_then(|s| s.trim_end_matches(':').parse().ok());
-            let status = if line.contains("Time to live exceeded") {
+            let status = if line.contains("Time to live exceeded") || line.contains("Time exceeded")
+            {
                 Status::TtlExpired
             } else if line.contains("Frag needed") {
                 Status::TooBig
@@ -126,12 +140,13 @@ pub fn arp_blocking(ip: Ipv4Addr) -> Option<[u8; 6]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::IpAddr;
 
     #[test]
     fn risposta() {
         let e = parse_ping("PING 172.16.24.1 (172.16.24.1) 56(84) bytes of data.\n64 bytes from 172.16.24.1: icmp_seq=1 ttl=255 time=0.412 ms\n", 1.0);
         assert_eq!(e.status, Status::Reply);
-        assert_eq!(e.from, Some(Ipv4Addr::new(10, 1, 24, 1)));
+        assert_eq!(e.from, Some(IpAddr::V4(Ipv4Addr::new(172, 16, 24, 1))));
         assert_eq!(e.ttl, Some(255));
         assert!((e.rtt_ms - 0.412).abs() < 1e-9);
     }
@@ -140,7 +155,26 @@ mod tests {
     fn ttl_scaduto() {
         let e = parse_ping("From 172.16.24.1 icmp_seq=1 Time to live exceeded\n", 3.0);
         assert_eq!(e.status, Status::TtlExpired);
-        assert_eq!(e.from, Some(Ipv4Addr::new(10, 1, 24, 1)));
+        assert_eq!(e.from, Some(IpAddr::V4(Ipv4Addr::new(172, 16, 24, 1))));
+    }
+
+    #[test]
+    fn risposte_ipv6() {
+        let e = parse_ping(
+            "PING 2001:db8::1 (2001:db8::1) 32 data bytes
+40 bytes from 2001:db8::1: icmp_seq=1 ttl=64 time=0.051 ms
+",
+            1.0,
+        );
+        assert_eq!(e.status, Status::Reply);
+        assert_eq!(e.from, Some("2001:db8::1".parse().unwrap()));
+        let e = parse_ping(
+            "From 2001:db8:0:1::1 icmp_seq=1 Time exceeded: Hop limit
+",
+            3.0,
+        );
+        assert_eq!(e.status, Status::TtlExpired);
+        assert_eq!(e.from, Some("2001:db8:0:1::1".parse().unwrap()));
     }
 
     #[test]
