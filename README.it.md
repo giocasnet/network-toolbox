@@ -19,8 +19,18 @@ servizi cloud: dal PC esce solo il traffico di rete che avvii tu.
 | Protocolli | Test del server SMTP, **SNMP** v1/v2c/v3 (sola lettura: apparato, interfacce, LLDP, tabelle MAC/ARP, risorse, stampanti, contatori dal vivo), NTP, Wake-on-LAN |
 | Utilità | Generatore di password, convertitore numerico (anche IPv4 e IPv6), generatore di UUID (tutti locali) |
 
-Gli strumenti di rete che ricevono un nome host (Ping, Traceroute, Porte TCP, TLS, Header HTTP, SMTP,
-NTP, SNMP, DNS, Whois, Blacklist) hanno un selettore Auto | IPv4 | IPv6 e accettano indirizzi IPv6.
+**IPv6 ovunque.** Gli strumenti di rete che ricevono un nome host (Ping, Traceroute, Porte TCP, TLS,
+Header HTTP, SMTP, NTP, SNMP, DNS, Whois, Blacklist) hanno un selettore Auto | IPv4 | IPv6,
+ricordato per strumento, e accettano indirizzi IPv6, anche tra parentesi quadre e negli URL
+(`[2001:db8::1]`, `https://[2001:db8::1]:8443/`). *Auto* preferisce IPv4 e altrimenti usa IPv6;
+*IPv4* e *IPv6* usano solo quella famiglia. Ping e Traceroute usano ICMPv6, i nomi inversi vengono
+da `ip6.arpa` e la verifica blacklist interroga gli indirizzi IPv6 come descritto dall'RFC 5782. Il
+calcolatore Subnet ha un selettore IPv4 | IPv6 con conteggi esatti fino a 2^128, e la scheda
+**Questo PC** di Rete locale › Vicini elenca gli indirizzi IPv4 e IPv6 di ogni scheda di rete con
+tipo (GUA, ULA, link-local), origine (manuale, DHCP, DHCPv6, SLAAC), stato e validità.
+
+**Come funziona.** Ogni strumento ha in fondo un pannello con i concetti chiave e consigli pratici,
+aperto di default; un clic sul titolo lo chiude e la scelta viene ricordata per strumento.
 
 Gli strumenti che danno un verdetto mostrano un elenco di controlli in ordine di gravità, e dove ha
 senso ogni risultato si può copiare o esportare in CSV.

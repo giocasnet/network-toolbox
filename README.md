@@ -19,8 +19,18 @@ cloud service: nothing leaves the PC except the network requests you start.
 | Protocols | SMTP server test, **SNMP** v1/v2c/v3 (read-only: device, interfaces, LLDP, MAC/ARP tables, resources, printers, live counters), NTP, Wake-on-LAN |
 | Utilities | Password generator, number converter (also IPv4 and IPv6), UUID generator (all local) |
 
-The network tools that take a host name (Ping, Traceroute, TCP ports, TLS, HTTP headers, SMTP, NTP,
-SNMP, DNS, Whois, Blacklist) have an Auto | IPv4 | IPv6 selector and accept IPv6 addresses.
+**IPv6 throughout.** The network tools that take a host name (Ping, Traceroute, TCP ports, TLS,
+HTTP headers, SMTP, NTP, SNMP, DNS, Whois, Blacklist) have an Auto | IPv4 | IPv6 selector,
+remembered per tool, and accept IPv6 addresses, also in brackets and in URLs
+(`[2001:db8::1]`, `https://[2001:db8::1]:8443/`). *Auto* prefers IPv4 and falls back to IPv6;
+*IPv4* and *IPv6* use only that family. Ping and Traceroute use ICMPv6, reverse names come from
+`ip6.arpa`, and the blacklist check queries IPv6 addresses as RFC 5782 describes. The Subnet
+calculator has an IPv4 | IPv6 selector with exact counts up to 2^128, and the **This PC** tab of
+Local network › Neighbours lists the IPv4 and IPv6 addresses of every adapter with type (GUA, ULA,
+link-local), origin (manual, DHCP, DHCPv6, SLAAC), state and lifetime.
+
+**How it works.** Every tool has a panel at the bottom with the key concepts and practical tips,
+open by default; a click on its heading closes it, and the choice is remembered per tool.
 
 The tools that give a verdict show a list of checks sorted by severity, and where it makes sense
 every result can be copied or exported as CSV.
