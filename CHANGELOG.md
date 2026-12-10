@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.1 — 10 Dec 2026 — Safer reading of the Windows network tables
+- **Neighbours and scans**: the network tables read from Windows (ARP/NDP neighbours used by the
+  Neighbours tab and by the scans, IPv6 routes, IPv6 adapters, addresses of this PC) go through a
+  single wrapper that is created only when the call succeeds with a non-null pointer, reads the rows
+  without going past the table and always frees it, also on early returns. Fixes the CodeQL alert
+  "Access of invalid pointer" (#35) and applies the same hardening to the other four reads with the
+  same pattern. No visible change.
+
 ## 2.8.0 — 9 Dec 2026 — IPv6 in the network tools, IPv6 subnet calculator and "How it works" panels
 - **Subnet**: new IPv4 | IPv6 selector in the heading (the choice is remembered; typing an address
   of the other version switches it). For IPv6 the calculator shows the network, the exact number

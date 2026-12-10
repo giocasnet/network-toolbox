@@ -11,6 +11,7 @@
 //! - `echo6_blocking` (`Icmp6SendEcho2`, synchronous): IPv6 for ping and traceroute.
 
 use super::{Echo, EchoOpts, Status, PAYLOAD};
+use crate::mibtable::MibTable;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -24,9 +25,9 @@ use windows_sys::Win32::Foundation::{
     GetLastError, ERROR_IO_PENDING, HANDLE, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    FreeMibTable, GetIpNetTable2, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle, IcmpCreateFile,
+    GetIpNetTable2, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle, IcmpCreateFile,
     IcmpParseReplies, IcmpSendEcho, IcmpSendEcho2Ex, SendARP, ICMPV6_ECHO_REPLY_LH,
-    ICMP_ECHO_REPLY, IP_OPTION_INFORMATION, MIB_IPNET_ROW2, MIB_IPNET_TABLE2,
+    ICMP_ECHO_REPLY, IP_OPTION_INFORMATION, MIB_IPNET_TABLE2,
 };
 use windows_sys::Win32::Networking::WinSock::{
     NlnsDelay, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale, AF_INET, AF_INET6, SOCKADDR_IN6,
@@ -447,17 +448,11 @@ pub fn disable_async() {
 /// ping Windows has already resolved the address, even if the host does not answer ping.
 /// `None` if the table cannot be read.
 pub fn neighbors() -> Option<HashMap<Ipv4Addr, [u8; 6]>> {
+    let table = MibTable::<MIB_IPNET_TABLE2>::fetch(|p| unsafe { GetIpNetTable2(AF_INET, p) })?;
+    let rows = table.rows();
+    let mut map = HashMap::with_capacity(rows.len());
+    // the address is a union (SOCKADDR_INET)
     unsafe {
-        let mut table: *mut MIB_IPNET_TABLE2 = std::ptr::null_mut();
-        if GetIpNetTable2(AF_INET, &mut table) != 0 || table.is_null() {
-            return None;
-        }
-        let n = (*table).NumEntries as usize;
-        let rows = std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table).Table) as *const MIB_IPNET_ROW2,
-            n,
-        );
-        let mut map = HashMap::with_capacity(n);
         for r in rows {
             // resolved: reachable, or cached and being re-verified
             let resolved = [
@@ -480,9 +475,8 @@ pub fn neighbors() -> Option<HashMap<Ipv4Addr, [u8; 6]>> {
             let ip = Ipv4Addr::from(r.Address.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes());
             map.insert(ip, mac);
         }
-        FreeMibTable(table as *const c_void);
-        Some(map)
     }
+    Some(map)
 }
 
 pub fn arp_blocking(ip: Ipv4Addr) -> Option<[u8; 6]> {

@@ -1,7 +1,7 @@
 """UI test with simulated Tauri IPC (headless Chromium).
 Usage: python -E -P dev/ui-mock/ui_smoke.py [ui folder] [screenshot folder]
 (not -I: it excludes packages installed with --user, where Playwright lives)
-The expected version (2.8.0) must be updated at every release."""
+The expected version (2.8.1) must be updated at every release."""
 import sys, pathlib, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 
@@ -23,14 +23,14 @@ window.__TAURI__ = { window: { getCurrentWindow: () => ({
   core: { Channel, invoke: async (cmd, args) => {
   window.__calls.push([cmd, JSON.parse(JSON.stringify(args && args.req || {}))]);
   if (cmd === 'set_lang') { window.__lang = args.lang; return null; }
-  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.8.0', os:'windows'};
-  if (cmd === 'app_about') return {version:'2.8.0', arch:'x86_64', tauri:'2.9.3', webview:'142.0.3595.80', os:'Windows 11 24H2 (build 26100.2605)', repo:'https://github.com/giocasnet/network-toolbox'};
+  if (cmd === 'app_info') return {hostname:'SRV01.corp.example', ip:'172.16.7.42', version:'2.8.1', os:'windows'};
+  if (cmd === 'app_about') return {version:'2.8.1', arch:'x86_64', tauri:'2.9.3', webview:'142.0.3595.80', os:'Windows 11 24H2 (build 26100.2605)', repo:'https://github.com/giocasnet/network-toolbox'};
   // window.__upd = 'new' | 'err' | anything else (up to date)
   if (cmd === 'update_check') {
     if (window.__upd === 'err') throw 'GitHub non raggiungibile: timeout';
     return window.__upd === 'new'
-      ? {current:'2.8.0', latest:'2.9.0', newer:true, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.9.0', published:'2026-12-20'}
-      : {current:'2.8.0', latest:'2.8.0', newer:false, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.0', published:'2026-12-02'};
+      ? {current:'2.8.1', latest:'2.9.0', newer:true, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.9.0', published:'2026-12-20'}
+      : {current:'2.8.1', latest:'2.8.1', newer:false, url:'https://github.com/giocasnet/network-toolbox/releases/tag/v2.8.1', published:'2026-12-02'};
   }
   if (cmd === 'open_url') { window.__opened = args.url; return null; }
   if (cmd === 'internet_check') return window.__online ? {online:true, target:'1.1.1.1', rtt_ms:12.3, local_ip:'172.16.7.42'} : {online:false, target:null, rtt_ms:null};
@@ -915,7 +915,7 @@ with sync_playwright() as p:
         # startup: home screen, no menu item selected
         assert pg.locator('#view-home').is_visible(), 'home non visibile'
         assert pg.locator('.nav-item[aria-current]').count() == 0
-        assert pg.inner_text('#home-version') == '2.8.0'
+        assert pg.inner_text('#home-version') == '2.8.1'
         assert pg.get_attribute('.topbar .brand', 'title') == 'SRV01.corp.example · 172.16.7.42'
         assert pg.locator('#brand-host').count() == 0 and 'App desktop' not in pg.inner_text('.topbar')
         assert pg.evaluate("document.querySelector('.topbar').getBoundingClientRect().height") == 40
@@ -931,7 +931,7 @@ with sync_playwright() as p:
         assert not any(c[0] in ('app_about', 'update_check') for c in pg.evaluate('window.__calls'))
         pg.click('#about-btn')
         assert pg.locator('#about').is_visible()
-        assert pg.inner_text('#ab-version') == '2.8.0' and pg.inner_text('#ab-build') == '2.8.0 (x64)'
+        assert pg.inner_text('#ab-version') == '2.8.1' and pg.inner_text('#ab-build') == '2.8.1 (x64)'
         assert pg.inner_text('#ab-os') == 'Windows 11 24H2 (build 26100.2605)' and pg.inner_text('#ab-webview') == '142.0.3595.80'
         assert pg.evaluate("document.activeElement.id") == 'ab-close'
         assert not any(c[0] == 'update_check' for c in pg.evaluate('window.__calls'))
@@ -940,7 +940,7 @@ with sync_playwright() as p:
         assert pg.evaluate('window.__opened') == 'https://github.com/giocasnet/network-toolbox'
         pg.click('#ab-upd')
         pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('ok')")
-        assert pg.inner_text('#ab-upd-msg') == 'Hai la versione più recente (2.8.0).'
+        assert pg.inner_text('#ab-upd-msg') == 'Hai la versione più recente (2.8.1).'
         pg.evaluate("window.__upd = 'new'"); pg.click('#ab-upd')
         pg.wait_for_function("document.getElementById('ab-upd-msg').className.includes('new')")
         assert 'È disponibile la versione 2.9.0, pubblicata il 20 dicembre 2026.' in pg.inner_text('#ab-upd-msg'), pg.inner_text('#ab-upd-msg')
@@ -953,7 +953,7 @@ with sync_playwright() as p:
         pg.evaluate("window.__upd = ''")
         assert len([c for c in pg.evaluate('window.__calls') if c[0] == 'update_check']) == 3
         pg.click('#ab-copy')
-        assert pg.evaluate('window.__copied') == ('Network Toolbox: 2.8.0 (x64)\nTauri: 2.9.3\nWebView2: 142.0.3595.80\n'
+        assert pg.evaluate('window.__copied') == ('Network Toolbox: 2.8.1 (x64)\nTauri: 2.9.3\nWebView2: 142.0.3595.80\n'
                                                   'Sistema: Windows 11 24H2 (build 26100.2605)'), pg.evaluate('window.__copied')
         pg.keyboard.press('Escape')
         assert not pg.locator('#about').is_visible()
@@ -995,7 +995,7 @@ with sync_playwright() as p:
         assert pg.evaluate("""Promise.all(['home-map.webp', 'home-ground.webp'].map(u => new Promise(ok => {
           const i = new Image(); i.onload = () => ok(i.naturalWidth > 1000); i.onerror = () => ok(false); i.src = u; }))).then(r => r.every(Boolean))""")
         cr = pg.inner_text('.side-credits')
-        assert 'Versione 2.8.0' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
+        assert 'Versione 2.8.1' in cr and '© 2026 Giorgio Casciola' in cr and 'Apache 2.0' in cr, cr
         for w, h in ((1000, 640), (1920, 1080), (1269, 700)):
             pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(100)
             home_layout(pg, theme)

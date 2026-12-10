@@ -2278,7 +2278,7 @@ dependencies = [
 
 [[package]]
 name = "nettoolbox"
-version = "2.8.0"
+version = "2.8.1"
 dependencies = [
  "ntb-core",
  "serde",
@@ -2305,7 +2305,7 @@ dependencies = [
 
 [[package]]
 name = "ntb-core"
-version = "2.8.0"
+version = "2.8.1"
 dependencies = [
  "aes",
  "cbc",

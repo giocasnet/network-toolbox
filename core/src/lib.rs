@@ -15,6 +15,9 @@ pub mod i18n;
 pub mod icmp;
 pub mod lan;
 pub mod mcast;
+#[cfg(any(windows, ntb_check_windows))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod mibtable;
 pub mod mtu;
 pub mod myip;
 pub mod neigh;

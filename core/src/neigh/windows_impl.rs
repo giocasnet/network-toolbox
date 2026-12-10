@@ -8,16 +8,16 @@
 //! that cannot be read become a note, not an error.
 
 use super::{NState, OwnOrigin, OwnState, ProbeInfo, Raw, RawNeighbor, RawOwn, RawRoute6};
+use crate::mibtable::MibTable;
 use std::ffi::c_void;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    FreeMibTable, GetIfEntry2, GetIpForwardTable2, GetIpInterfaceTable, GetIpNetTable2,
-    GetUnicastIpAddressTable, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle,
-    ICMPV6_ECHO_REPLY_LH, MIB_IF_ROW2, MIB_IPFORWARD_ROW2, MIB_IPFORWARD_TABLE2,
-    MIB_IPINTERFACE_ROW, MIB_IPINTERFACE_TABLE, MIB_IPNET_ROW2, MIB_IPNET_TABLE2,
-    MIB_UNICASTIPADDRESS_ROW, MIB_UNICASTIPADDRESS_TABLE,
+    GetIfEntry2, GetIpForwardTable2, GetIpInterfaceTable, GetIpNetTable2, GetUnicastIpAddressTable,
+    Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle, ICMPV6_ECHO_REPLY_LH, MIB_IF_ROW2,
+    MIB_IPFORWARD_TABLE2, MIB_IPINTERFACE_TABLE, MIB_IPNET_TABLE2, MIB_UNICASTIPADDRESS_ROW,
+    MIB_UNICASTIPADDRESS_TABLE,
 };
 use windows_sys::Win32::Networking::WinSock::{
     IpDadStateDeprecated, IpDadStateDuplicate, IpDadStatePreferred, IpDadStateTentative,
@@ -114,111 +114,85 @@ fn origin_of(r: &MIB_UNICASTIPADDRESS_ROW, ip: &IpAddr) -> OwnOrigin {
 
 /// Addresses of this PC on the active adapters (no loopback, no tunnels).
 fn own_addresses() -> Option<Vec<RawOwn>> {
+    let table = MibTable::<MIB_UNICASTIPADDRESS_TABLE>::fetch(|p| unsafe {
+        GetUnicastIpAddressTable(AF_UNSPEC, p)
+    })?;
     let mut out = vec![];
-    unsafe {
-        let mut table: *mut MIB_UNICASTIPADDRESS_TABLE = std::ptr::null_mut();
-        if GetUnicastIpAddressTable(AF_UNSPEC, &mut table) != 0 || table.is_null() {
-            return None;
+    for r in table.rows() {
+        let Some(ip) = (unsafe { sockaddr(&r.Address) }) else {
+            continue;
+        };
+        match iface_info(r.InterfaceIndex) {
+            Some((_, t, up)) if up && t != IF_TYPE_LOOPBACK && t != IF_TYPE_TUNNEL => {}
+            _ => continue,
         }
-        let n = (*table).NumEntries as usize;
-        let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), n);
-        for r in rows {
-            let Some(ip) = sockaddr(&r.Address) else {
-                continue;
-            };
-            match iface_info(r.InterfaceIndex) {
-                Some((_, t, up)) if up && t != IF_TYPE_LOOPBACK && t != IF_TYPE_TUNNEL => {}
-                _ => continue,
-            }
-            let state = match r.DadState {
-                x if x == IpDadStatePreferred => OwnState::Preferred,
-                x if x == IpDadStateDeprecated => OwnState::Deprecated,
-                x if x == IpDadStateTentative => OwnState::Tentative,
-                x if x == IpDadStateDuplicate => OwnState::Duplicate,
-                _ => OwnState::Other,
-            };
-            out.push(RawOwn {
-                iface: r.InterfaceIndex,
-                ip,
-                prefix_len: r.OnLinkPrefixLength,
-                origin: origin_of(r, &ip),
-                state,
-                valid_s: lifetime(r.ValidLifetime),
-                preferred_s: lifetime(r.PreferredLifetime),
-                // this table does not tell temporary (privacy) addresses apart
-                temporary: false,
-            });
-        }
-        FreeMibTable(table as *const c_void);
+        let state = match r.DadState {
+            x if x == IpDadStatePreferred => OwnState::Preferred,
+            x if x == IpDadStateDeprecated => OwnState::Deprecated,
+            x if x == IpDadStateTentative => OwnState::Tentative,
+            x if x == IpDadStateDuplicate => OwnState::Duplicate,
+            _ => OwnState::Other,
+        };
+        out.push(RawOwn {
+            iface: r.InterfaceIndex,
+            ip,
+            prefix_len: r.OnLinkPrefixLength,
+            origin: origin_of(r, &ip),
+            state,
+            valid_s: lifetime(r.ValidLifetime),
+            preferred_s: lifetime(r.PreferredLifetime),
+            // this table does not tell temporary (privacy) addresses apart
+            temporary: false,
+        });
     }
     Some(out)
 }
 
 fn neighbors_all() -> Option<Vec<RawNeighbor>> {
-    unsafe {
-        let mut table: *mut MIB_IPNET_TABLE2 = std::ptr::null_mut();
-        if GetIpNetTable2(AF_UNSPEC, &mut table) != 0 || table.is_null() {
-            return None;
-        }
-        let n = (*table).NumEntries as usize;
-        let rows = std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table).Table) as *const MIB_IPNET_ROW2,
-            n,
-        );
-        let mut out = Vec::with_capacity(n);
-        for r in rows {
-            let Some(ip) = sockaddr(&r.Address) else {
-                continue;
-            };
-            let mac = (r.PhysicalAddressLength == 6).then(|| {
-                let mut m = [0u8; 6];
-                m.copy_from_slice(&r.PhysicalAddress[..6]);
-                m
-            });
-            out.push(RawNeighbor {
-                ip,
-                mac,
-                state: state_of(r.State),
-                iface: r.InterfaceIndex,
-                // IsRouter is the first bit of the flags
-                is_router: r.Anonymous.Flags & 1 != 0,
-            });
-        }
-        FreeMibTable(table as *const c_void);
-        Some(out)
+    let table = MibTable::<MIB_IPNET_TABLE2>::fetch(|p| unsafe { GetIpNetTable2(AF_UNSPEC, p) })?;
+    let rows = table.rows();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let Some(ip) = (unsafe { sockaddr(&r.Address) }) else {
+            continue;
+        };
+        let mac = (r.PhysicalAddressLength == 6).then(|| {
+            let mut m = [0u8; 6];
+            m.copy_from_slice(&r.PhysicalAddress[..6]);
+            m
+        });
+        out.push(RawNeighbor {
+            ip,
+            mac,
+            state: state_of(r.State),
+            iface: r.InterfaceIndex,
+            // IsRouter is the first bit of the flags
+            is_router: unsafe { r.Anonymous.Flags } & 1 != 0,
+        });
     }
+    Some(out)
 }
 
 fn routes6() -> Option<Vec<RawRoute6>> {
-    unsafe {
-        let mut table: *mut MIB_IPFORWARD_TABLE2 = std::ptr::null_mut();
-        if GetIpForwardTable2(AF_INET6, &mut table) != 0 || table.is_null() {
-            return None;
-        }
-        let n = (*table).NumEntries as usize;
-        let rows = std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table).Table) as *const MIB_IPFORWARD_ROW2,
-            n,
-        );
-        let mut out = vec![];
-        for r in rows {
-            let (Some(IpAddr::V6(prefix)), Some(IpAddr::V6(next_hop))) =
-                (sockaddr(&r.DestinationPrefix.Prefix), sockaddr(&r.NextHop))
-            else {
-                continue;
-            };
-            out.push(RawRoute6 {
-                prefix,
-                len: r.DestinationPrefix.PrefixLength,
-                next_hop,
-                iface: r.InterfaceIndex,
-                valid_s: (r.ValidLifetime != u32::MAX).then_some(r.ValidLifetime),
-                from_ra: r.Origin == ORIGIN_RA,
-            });
-        }
-        FreeMibTable(table as *const c_void);
-        Some(out)
+    let table =
+        MibTable::<MIB_IPFORWARD_TABLE2>::fetch(|p| unsafe { GetIpForwardTable2(AF_INET6, p) })?;
+    let mut out = vec![];
+    for r in table.rows() {
+        let (Some(IpAddr::V6(prefix)), Some(IpAddr::V6(next_hop))) =
+            (unsafe { (sockaddr(&r.DestinationPrefix.Prefix), sockaddr(&r.NextHop)) })
+        else {
+            continue;
+        };
+        out.push(RawRoute6 {
+            prefix,
+            len: r.DestinationPrefix.PrefixLength,
+            next_hop,
+            iface: r.InterfaceIndex,
+            valid_s: (r.ValidLifetime != u32::MAX).then_some(r.ValidLifetime),
+            from_ra: r.Origin == ORIGIN_RA,
+        });
     }
+    Some(out)
 }
 
 pub fn read() -> Option<Raw> {
@@ -297,28 +271,21 @@ pub fn read() -> Option<Raw> {
 /// Active adapters with IPv6 that are neither loopback nor tunnel.
 fn ipv6_ifaces() -> Vec<u32> {
     let mut out = vec![];
-    unsafe {
-        let mut table: *mut MIB_IPINTERFACE_TABLE = std::ptr::null_mut();
-        if GetIpInterfaceTable(AF_INET6, &mut table) != 0 || table.is_null() {
-            return out;
-        }
-        let n = (*table).NumEntries as usize;
-        let rows = std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table).Table) as *const MIB_IPINTERFACE_ROW,
-            n,
-        );
-        for r in rows {
-            if let Some((_, ty, up)) = iface_info(r.InterfaceIndex) {
-                if up
-                    && ty != IF_TYPE_LOOPBACK
-                    && ty != IF_TYPE_TUNNEL
-                    && !out.contains(&r.InterfaceIndex)
-                {
-                    out.push(r.InterfaceIndex);
-                }
+    let Some(table) =
+        MibTable::<MIB_IPINTERFACE_TABLE>::fetch(|p| unsafe { GetIpInterfaceTable(AF_INET6, p) })
+    else {
+        return out;
+    };
+    for r in table.rows() {
+        if let Some((_, ty, up)) = iface_info(r.InterfaceIndex) {
+            if up
+                && ty != IF_TYPE_LOOPBACK
+                && ty != IF_TYPE_TUNNEL
+                && !out.contains(&r.InterfaceIndex)
+            {
+                out.push(r.InterfaceIndex);
             }
         }
-        FreeMibTable(table as *const c_void);
     }
     out
 }
