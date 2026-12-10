@@ -49,11 +49,15 @@ $installers = @(Get-ChildItem "target\release\bundle\msi\*_${ver}_*.msi", "targe
 if (-not $installers) { throw "No installer for version $ver in target\release\bundle" }
 # oui.txt goes next to the exe in the portable version too (the installer places it by itself)
 $files = @(Get-Item 'target\release\nettoolbox.exe', 'target\release\oui.txt') + $installers
+# Release file names without spaces: GitHub turns the spaces of an uploaded asset into dots
+# ("Network Toolbox_x.y.z_x64_it-IT.msi" is served as "Network.Toolbox_x.y.z_x64_it-IT.msi"),
+# so the files in release\ and SHA256SUMS.txt already use the name that is downloaded.
 $sums = foreach ($f in $files) {
-    Copy-Item $f.FullName $out -Force
+    $name = $f.Name -replace ' ', '.'
+    Copy-Item $f.FullName (Join-Path $out $name) -Force
     $h = Get-FileHash $f.FullName -Algorithm SHA256
     $sig = (Get-AuthenticodeSignature $f.FullName).Status
-    [pscustomobject]@{ File = $f.Name; SHA256 = $h.Hash; Signature = $sig }
+    [pscustomobject]@{ File = $name; SHA256 = $h.Hash; Signature = $sig }
 }
 # Portable version: folder + zip to copy onto a USB stick (no installation, settings in .\data)
 $pdir = Join-Path $out 'NetworkToolbox-portable'

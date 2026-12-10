@@ -50,7 +50,7 @@ every result can be copied or exported as CSV.
    `-setup.exe`.
 2. Check the download against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash ".\Network Toolbox_<version>_x64_it-IT.msi" -Algorithm SHA256
+   Get-FileHash ".\Network.Toolbox_<version>_x64_it-IT.msi" -Algorithm SHA256
    ```
 3. Run the installer. Requirements: Windows 10 or 11 (64 bit) with the WebView2 runtime (already
    present on current Windows versions).
@@ -209,7 +209,8 @@ cargo test -p ntb-core
 ```
 
 The script runs the tests, builds, creates the installers and the portable zip and copies everything to `release\`
-together with the `SHA256SUMS.txt` file. Alternatively, without the script: `cargo tauri build`.
+together with the `SHA256SUMS.txt` file. In `release\` the spaces in the installer names become dots
+(`Network.Toolbox_<version>_...`), the same names as on the Releases page. Alternatively, without the script: `cargo tauri build`.
 
 Output in `target\release\bundle\`:
 
@@ -238,7 +239,7 @@ Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Thumbprint, 
 Silent installation for all users of the PC:
 
 ```powershell
-msiexec /i "Network Toolbox_2.2.0_x64_it-IT.msi" /qn /norestart
+msiexec /i "Network.Toolbox_2.2.0_x64_it-IT.msi" /qn /norestart
 ```
 
 A newer version upgrades the installed one: the MSI upgrade code is fixed in

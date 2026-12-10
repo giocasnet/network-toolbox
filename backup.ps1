@@ -46,7 +46,8 @@ try {
             $rel = $f.Substring($root.Length + 1)
             if ($rel -like 'target\*') { continue }
             # in release\ only the installers of this version
-            if ($rel -like 'release\Network Toolbox_*' -and $rel -notlike "release\Network Toolbox_${ver}_*") { continue }
+            # (Network?Toolbox: "Network Toolbox_" up to 2.8.1, "Network.Toolbox_" from 2.8.2 on)
+            if ($rel -like 'release\Network?Toolbox_*' -and $rel -notlike "release\Network?Toolbox_${ver}_*") { continue }
             $entry = "$name/" + $rel.Replace('\', '/')
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $f, $entry, [System.IO.Compression.CompressionLevel]::Optimal)
             $count++
